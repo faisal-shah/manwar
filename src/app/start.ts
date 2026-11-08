@@ -9,6 +9,7 @@ import { keepFieldAboveKeyboard, keepScaleWithKeyboard } from '../core/viewport'
 import { startWeather } from '../core/weather';
 import { seedIfEmpty } from '../data/seed';
 import { keepGroceryMemory } from '../features/lists/memory';
+import { startReminders } from '../features/reminders/state';
 import { ready, unsentWrites } from '../data/store';
 import { prayerBusy } from './face';
 import { movePlace } from './migrate';
@@ -22,9 +23,9 @@ import { startIdleReturn } from './nav';
 
 /**
  * Background services. The wall runs its display schedule, wake lock, idle
- * return, the weather, the first-run seed and the prayer clock; a phone only
- * follows the household (the wall seeds it) and the phone's own light or
- * dark setting.
+ * return, the weather, the first-run seed, calendar reminders and the
+ * prayer clock; a phone only follows the household (the wall seeds it) and
+ * the phone's own light or dark setting.
  */
 export function startApp(): void {
   trackActivity();
@@ -59,6 +60,7 @@ export function startApp(): void {
       .then(keepGroceryMemory);
     startIdleReturn();
     holdSleepForTimer();
+    startReminders();
     followDisplayCommands();
     loadPrayer();
   });

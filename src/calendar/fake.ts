@@ -191,6 +191,8 @@ function occurrence(ms: Master, day: ISODate, recurring: boolean): CalEvent {
       ? { editable: true }
       : { editable: false, readOnly: 'calendar' as const }),
     reminderMinutes: ms.reminderMinutes,
+    // The demo calendars have no default reminders.
+    alerts: ms.reminderMinutes == null ? [] : [ms.reminderMinutes],
   };
 }
 

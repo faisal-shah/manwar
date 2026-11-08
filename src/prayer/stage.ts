@@ -5,6 +5,8 @@ import { scheduledSleep, sleeping, wake } from '../core/display';
 import { soundsHeld } from '../core/sound';
 import { settings as wallSettings } from '../data/store';
 import { pending } from '../features/messages/state';
+import { dueKey } from '../features/reminders/logic';
+import { upReminders } from '../features/reminders/state';
 import { timer, timerPhase } from '../features/timer/state';
 import { athanSounding, unlockAudio } from './audio';
 import { previewing } from './core/clock';
@@ -16,6 +18,7 @@ const IDLE_CHECK_MS = 15_000;
 const resting = (): Face =>
   restingFace({
     notes: pending.value.length,
+    reminders: upReminders.value.length,
     timer: !!timer.value,
     place: !!place.value,
     chosen: wallSettings.value.restingFace,
@@ -34,8 +37,9 @@ function putAway(): void {
 /**
  * The rules between the wall's two faces (app/face.ts; the rules themselves
  * are pure in prayer/rules.ts). The athan sequence shows over either and
- * holds the wall's own sounds; a note or timer from a phone brings the
- * family face; idle and sleep return to the resting face.
+ * holds the wall's own sounds; a note or timer from a phone, and a
+ * calendar reminder, bring the family face; idle and sleep return to the
+ * resting face.
  */
 export function startStage(): void {
   // `?face=prayer` opens on the prayer face (tests, screenshots); otherwise the resting face.
@@ -73,12 +77,19 @@ export function startStage(): void {
     if (shownFace.value === 'family') putAway();
   });
 
-  // A note or timer for the wall shows on the family face (after the athan sequence, if one is on).
+  // A note, a calendar reminder or a timer for the wall shows on the family face (after the athan sequence, if
+  // one is on); a reminder in quiet hours too, without a sound (features/reminders/state.ts).
   let seen = new Set(pending.peek().map((m) => m.id));
   effect(() => {
     const ids = pending.value.map((m) => m.id);
     if (ids.some((id) => !seen.has(id))) face.value = 'family';
     seen = new Set(ids);
+  });
+  let seenReminders = new Set(upReminders.peek().map(dueKey));
+  effect(() => {
+    const keys = upReminders.value.map(dueKey);
+    if (keys.some((k) => !seenReminders.has(k))) face.value = 'family';
+    seenReminders = new Set(keys);
   });
   let run = timer.peek()?.run;
   effect(() => {

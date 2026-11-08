@@ -8,6 +8,7 @@ let seq = 0;
 const at = (hhmm: string, day = '2026-11-04') => new Date(`${day}T${hhmm}:00`);
 const ev = (title: string, start: Date, end: Date, allDay = false): CalEvent => ({
   key: `k${seq}`,
+  alerts: [],
   calendarId: 'c',
   id: `e${seq++}`,
   title,

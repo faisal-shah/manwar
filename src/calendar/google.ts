@@ -169,8 +169,26 @@ interface GEvent {
   organizer?: { email?: string; self?: boolean };
   attendees?: { email?: string; self?: boolean; responseStatus?: string }[];
   guestsCanModify?: boolean;
-  reminders?: { useDefault?: boolean; overrides?: { method: string; minutes: number }[] };
+  reminders?: { useDefault?: boolean; overrides?: GReminder[] };
   originalStartTime?: GTime;
+}
+
+interface GReminder {
+  method: string;
+  minutes: number;
+}
+
+/**
+ * The popup reminders of a list Google gave (an event's overrides, a
+ * calendar's defaults), in minutes before the start (0 to 40320, Google
+ * says; a value under 0 is taken as after the start of an all-day event's
+ * day, within that day).
+ */
+function popups(list: unknown): number[] {
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((r): r is GReminder => r?.method === 'popup' && Number.isFinite(r.minutes) && r.minutes > -24 * 60)
+    .map((r) => r.minutes);
 }
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -209,8 +227,7 @@ function readOnlyReason(g: GEvent, role: AccessRole): ReadOnly | undefined {
 function toCalEvent(calendarId: string, g: GEvent, role: AccessRole): CalEvent {
   const s = parseTime(g.start);
   const e = parseTime(g.end);
-  const popup =
-    g.reminders?.useDefault === false ? (g.reminders.overrides?.find((o) => o.method === 'popup')?.minutes ?? null) : undefined;
+  const own = g.reminders?.useDefault === false ? popups(g.reminders.overrides) : null;
   // Free/busy access, and private events on a calendar shared read-only, come without their details.
   const detailsHidden = role === 'freeBusyReader' || (role === 'reader' && g.visibility === 'private');
   const readOnly = readOnlyReason(g, role);
@@ -230,7 +247,10 @@ function toCalEvent(calendarId: string, g: GEvent, role: AccessRole): CalEvent {
     organizer: g.organizer && !g.organizer.self && g.eventType !== 'fromGmail' ? g.organizer.email : undefined,
     editable: !readOnly,
     readOnly,
-    reminderMinutes: popup,
+    reminderMinutes: own ? (own[0] ?? null) : undefined,
+    // A calendar's defaults are for its timed events: its all-day defaults are not in the API, so an all-day event
+    // using them has none here.
+    alerts: own ?? (s.allDay ? [] : (defaultAlerts.get(calendarId) ?? [])),
     timeZone: g.start.timeZone || undefined,
     endTimeZone: g.end.timeZone || undefined,
   };
@@ -347,6 +367,8 @@ async function instancesBefore(cal: string, seriesId: string, before: Date): Pro
 }
 
 const roles = new Map<string, AccessRole>();
+/** Each calendar's default popup reminders (the calendar list's), for its events that use them. */
+const defaultAlerts = new Map<string, number[]>();
 
 export const googleSource: CalendarSource = {
   async listCalendars() {
@@ -360,6 +382,7 @@ export const googleSource: CalendarSource = {
       for (const c of r.items ?? []) {
         if (typeof c?.id !== 'string') continue;
         roles.set(c.id, c.accessRole);
+        defaultAlerts.set(c.id, popups(c.defaultReminders));
         out.push({
           id: c.id,
           name: c.summaryOverride || c.summary || c.id,

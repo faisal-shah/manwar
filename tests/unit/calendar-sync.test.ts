@@ -54,6 +54,7 @@ const { addDays, toISODate } = await import('../../src/lib/date');
 const cal = (id: string): CalendarInfo => ({ id, name: id, color: '#2D7F86', accessRole: 'owner', primary: true });
 const ev = (calendarId: string, id: string, over: Partial<CalEvent> = {}): CalEvent => ({
   key: `${calendarId}::${id}`,
+  alerts: [],
   calendarId,
   id,
   title: id,

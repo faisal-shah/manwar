@@ -44,6 +44,7 @@ const CAL: CalendarInfo = { id: 'fam', name: 'Family', color: '#2D7F86', accessR
 const SCHOOL: CalendarInfo = { ...CAL, id: 'school', name: 'School', primary: false };
 const ev = (id: string): CalEvent => ({
   key: `fam::${id}`,
+  alerts: [],
   calendarId: 'fam',
   id,
   title: id,

@@ -1,0 +1,120 @@
+/* Calendar reminders: a card over the family face, one row per reminder, until each is dismissed. */
+
+.reminder-layer {
+  position: fixed;
+  inset: 0;
+  /* Over a timer's layer (70), under a note (75). */
+  z-index: 72;
+  background: var(--scrim);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: fade-in 0.2s ease;
+}
+.reminder-card {
+  width: 112rem;
+  max-width: calc(100vw - 8rem);
+  max-height: calc(var(--app-h) - 8rem);
+  padding: 4rem 4.4rem;
+  border-radius: 2.8rem;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 2.8rem;
+  animation: pop-in 0.22s ease;
+}
+.reminder-head {
+  display: flex;
+  align-items: center;
+  gap: 1.6rem;
+  color: var(--accent);
+}
+.reminder-head h2 {
+  flex: 1;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 4.2rem;
+  font-weight: 500;
+  color: var(--text);
+}
+.reminder-all {
+  min-height: var(--touch);
+  padding: 0 3rem;
+  border-radius: 99rem;
+  background: var(--surface-solid);
+  font-size: 2rem;
+  font-weight: 600;
+  color: var(--text);
+  box-shadow: var(--shadow-soft);
+}
+/* A long stack scrolls inside the card; the heading and Dismiss all stay put. */
+.reminder-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+.reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 2.4rem;
+  padding: 2.2rem 2.4rem;
+  border-radius: 2rem;
+  background: var(--surface-solid);
+}
+.reminder-bar {
+  align-self: stretch;
+  flex: none;
+  width: 1rem;
+  border-radius: 99rem;
+}
+.reminder-text {
+  flex: 1;
+  min-width: 0;
+}
+.reminder-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 3.6rem;
+  line-height: 1.15;
+  text-align: start;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.reminder-when {
+  margin: 0.6rem 0 0;
+  font-size: 2.2rem;
+  color: var(--text-2);
+}
+.reminder-soon {
+  font-weight: 600;
+  color: var(--text);
+}
+.reminder-people {
+  display: flex;
+  flex: none;
+  gap: 0.6rem;
+}
+.reminder-dismiss {
+  flex: none;
+  min-height: 7.2rem;
+  padding: 0 3.6rem;
+  border-radius: 99rem;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 2.4rem;
+  font-weight: 600;
+}
+.reminder-dismiss:active,
+.reminder-all:active {
+  transform: scale(0.97);
+}

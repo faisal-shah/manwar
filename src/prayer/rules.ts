@@ -13,12 +13,12 @@ export const FACE_IDLE_MS = WAKE_MS;
 
 /**
  * The face the wall rests on: the household's choice (Settings > Display),
- * except Family while a note waits or a timer runs, which a resting prayer
- * face would hide, and before the household has a place (the prayer face's
- * setup card is no night screen).
+ * except Family while a note or a calendar reminder waits or a timer runs,
+ * which a resting prayer face would hide, and before the household has a
+ * place (the prayer face's setup card is no night screen).
  */
-export function restingFace(w: { notes: number; timer: boolean; place: boolean; chosen: Face }): Face {
-  return w.notes || w.timer || !w.place ? 'family' : w.chosen;
+export function restingFace(w: { notes: number; reminders: number; timer: boolean; place: boolean; chosen: Face }): Face {
+  return w.notes || w.reminders || w.timer || !w.place ? 'family' : w.chosen;
 }
 
 /** A phase that sounds: its athan's recording is on (the iqamah countdown never sounds). Only these wake a sleeping wall. */

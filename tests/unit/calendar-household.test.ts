@@ -52,6 +52,7 @@ const event = (hid: string): CalEvent => {
   start.setHours(10, 0, 0, 0);
   return {
     key: `${hid}@cal::e`,
+    alerts: [],
     calendarId: `${hid}@cal`,
     id: 'e',
     title: `${hid}'s event`,

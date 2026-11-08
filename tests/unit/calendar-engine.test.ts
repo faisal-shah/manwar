@@ -68,6 +68,7 @@ const CAL: CalendarInfo = { id: 'fam', name: 'Family', color: '#2D7F86', accessR
 
 const ev = (id: string, start: string, end: string, over: Partial<CalEvent> = {}): CalEvent => ({
   key: `fam::${id}`,
+  alerts: [],
   calendarId: 'fam',
   id,
   title: id,

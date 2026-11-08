@@ -95,7 +95,13 @@ export const isLoaded = (day: ISODate): boolean => {
 
 const SNAPSHOT_KEY = demoMode ? 'manwar.demoEvents.v1' : 'manwar.events.v1';
 
-type StoredEvent = Omit<CalEvent, 'start' | 'end' | 'originalStart'> & { start: number; end: number; originalStart?: number };
+/** An event as the snapshot keeps it; one kept by an earlier version may lack `alerts`. */
+type StoredEvent = Omit<CalEvent, 'start' | 'end' | 'originalStart' | 'alerts'> & {
+  start: number;
+  end: number;
+  originalStart?: number;
+  alerts?: number[];
+};
 
 interface Snapshot {
   /** Whose events these are: a tablet connected to another account never shows them. */
@@ -165,6 +171,7 @@ function loadSnapshot(household: string) {
         start: new Date(e.start),
         end: new Date(e.end),
         originalStart: e.originalStart === undefined ? undefined : new Date(e.originalStart),
+        alerts: e.alerts ?? [],
       })),
     );
     // A calendar missing from syncedAt never answered; a snapshot from before syncedAt was kept has only `at`.

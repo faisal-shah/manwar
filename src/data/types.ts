@@ -284,6 +284,20 @@ export interface EventMeta {
   updatedAt: number;
 }
 
+/**
+ * Calendar reminders dismissed on a wall (`dismissedReminders`, one
+ * document per event occurrence, id `dismissalId(eventKey)`): those of the
+ * event that came up by `upTo` stay away; a later one shows again.
+ */
+export interface ReminderDismissal {
+  id: string;
+  /** The event's key (calendar/types.ts eventKey). */
+  eventKey: string;
+  /** When the latest reminder dismissed came up. */
+  upTo: number;
+  dismissedAt: number;
+}
+
 export const EVERYONE = '*';
 /**
  * Event profiles meaning "no one": an occurrence whose people were taken
@@ -385,4 +399,6 @@ export interface Settings {
   seededAt?: number;
   /** When the grocery suggestions' memory was started from the lists (features/lists/memory.ts). */
   groceryMemorySince?: number;
+  /** When the wall began showing calendar reminders: none that came up before shows (features/reminders). */
+  remindersSince?: number;
 }

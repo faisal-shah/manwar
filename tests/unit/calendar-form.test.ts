@@ -67,6 +67,7 @@ describe('event editor form', () => {
   it('reads an all-day multi-day event back as its first and last day', () => {
     const ev: CalEvent = {
       key: 'c::g',
+      alerts: [],
       calendarId: 'c',
       id: 'g',
       title: 'Grandma visiting',
@@ -98,6 +99,7 @@ describe('event editor form', () => {
   it('gives an all-day event real times when it becomes timed', () => {
     const ev: CalEvent = {
       key: 'c::b',
+      alerts: [],
       calendarId: 'c',
       id: 'b',
       title: "Hashim's birthday",
@@ -143,6 +145,7 @@ describe('event editor form', () => {
   it("writes the event's own reminders back unless the reminder was changed", () => {
     const ev: CalEvent = {
       key: 'c::r',
+      alerts: [],
       calendarId: 'c',
       id: 'r',
       title: 'Dentist',
@@ -182,6 +185,7 @@ describe('event notes', () => {
   });
   const ev: CalEvent = {
     key: 'c::t',
+    alerts: [],
     calendarId: 'c',
     id: 't',
     title: 'Field trip',

@@ -19,19 +19,25 @@ The product research behind it, with screenshots, is in
 
 ## What it does
 
-| Tab          |                                                                                                                                                         |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Home**     | Calendar, today's tasks and lists side by side; timer; wall messages                                                                                    |
-| **Calendar** | Schedule (1-7 day time grid), Day, Week and Month views; filter by person; countdowns; events created here are saved to the household's Google calendar |
-| **Lists**    | Grocery, to-do and other lists with sections; checked items sink to Done; grocery lists suggest what was bought before as you type                      |
-| **Tasks**    | A column per person: morning, afternoon and evening routines and chores, with stars, late chores and Up for Grabs                                       |
-| **Rewards**  | Rewards each person can redeem with stars; full star history with undo                                                                                  |
-| **Meals**    | A week of breakfast, lunch, dinner and snacks; planned meals show on the calendar                                                                       |
-| **Recipes**  | Recipes with ingredients and steps; add ingredients to the grocery list                                                                                 |
-| **Prayer**   | The prayer-time clock: full-screen themes, the athan with a countdown and the dua after it, the iqamah countdown, a night clock                         |
+| Tab          |                                                                                                                                                                    |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Home**     | Calendar, today's tasks and lists side by side; timer; wall messages                                                                                               |
+| **Calendar** | Schedule (1-7 day time grid), Day, Week and Month views; filter by person; countdowns; reminders; events created here are saved to the household's Google calendar |
+| **Lists**    | Grocery, to-do and other lists with sections; checked items sink to Done; grocery lists suggest what was bought before as you type                                 |
+| **Tasks**    | A column per person: morning, afternoon and evening routines and chores, with stars, late chores and Up for Grabs                                                  |
+| **Rewards**  | Rewards each person can redeem with stars; full star history with undo                                                                                             |
+| **Meals**    | A week of breakfast, lunch, dinner and snacks; planned meals show on the calendar                                                                                  |
+| **Recipes**  | Recipes with ingredients and steps; add ingredients to the grocery list                                                                                            |
+| **Prayer**   | The prayer-time clock: full-screen themes, the athan with a countdown and the dua after it, the iqamah countdown, a night clock                                    |
 
 **Sleep** blanks the screen on a schedule or on demand; a tap wakes it, and
 it stays awake while someone is using it.
+**Reminders**: when a calendar event's reminder comes up, the wall chimes,
+reads it aloud and shows it until someone dismisses it (several stack, with
+Dismiss all). At night (the night and sleep windows) it appears without a
+sound and is announced when they end; by day it wakes a wall put to sleep.
+The Google Calendar app's own notifications on the tablet are best turned
+off, or each reminder sounds twice.
 **Settings** covers people, calendars, display (night mode, text size, hidden
 tabs), the family's location (the weather and the prayer times are for it),
 the parental PIN and meal categories.
@@ -43,13 +49,14 @@ The tablet shows either the family calendar or the prayer clock; the
 button under its gear switches back. Whichever is showing, each prayer's
 athan comes to the front with its one-minute countdown, plays, and then hands
 the screen back; it wakes a sleeping wall too (an athan whose sound is turned
-off shows only while the wall is awake). A note or timer sent from a phone
-brings the family face
+off shows only while the wall is awake). A note or timer sent from a phone,
+and a calendar reminder, bring the family face
 (after the athan, if one is playing), and the wall's own chimes wait for the
 athan to end. After three minutes without a touch, and at night, the tablet
 goes back to its resting screen (Settings → Display → Resting screen: Family
 or Prayer times; resting on Prayer times, the night screen is the prayer
-clock's dim night clock). The prayer clock's gear opens its own settings
+clock's dim night clock), except that it stays on the family face while a
+note or reminder waits. The prayer clock's gear opens its own settings
 (calculation, iqamah, Jumu'ah, athans, themes, photos); they are the
 household's, so a parent's phone can change them too. The prayer clock shows
 the time in the household's time format and the weather in its unit.

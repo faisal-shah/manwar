@@ -39,6 +39,7 @@ import type {
   Message,
   Profile,
   Recipe,
+  ReminderDismissal,
   Reward,
   Settings,
   SettingsPatch,
@@ -64,6 +65,7 @@ export interface Collections {
   timers: WallTimer;
   commands: DisplayCommand;
   groceryMemory: GroceryMemory;
+  dismissedReminders: ReminderDismissal;
 }
 export type CollectionName = keyof Collections;
 
@@ -83,6 +85,7 @@ const NAMES: CollectionName[] = [
   'timers',
   'commands',
   'groceryMemory',
+  'dismissedReminders',
 ];
 
 /** Live contents of each collection, updated by Firestore snapshots (local writes show immediately). */

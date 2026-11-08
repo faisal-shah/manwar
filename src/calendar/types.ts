@@ -49,6 +49,12 @@ export interface CalEvent {
   readOnly?: ReadOnly;
   /** Minutes-before popup reminder, if the event overrides the calendar default. */
   reminderMinutes?: number | null;
+  /**
+   * The popup reminders Google delivers for it, in minutes before the start:
+   * the event's own, or (a timed event using them) its calendar's defaults.
+   * The wall shows them (features/reminders).
+   */
+  alerts: number[];
   /** Timed events: the time zones Google keeps the start and end in, when set (edits keep them). */
   timeZone?: string;
   endTimeZone?: string;

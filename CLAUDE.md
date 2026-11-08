@@ -281,14 +281,46 @@ flowchart LR
   all of it, Sleep now included: `sleeping` is false while it runs, so the
   backlight is up for it, and the wall sleeps again when it ends untouched
   (a tap during it keeps the wall awake 3 minutes, as any touch does).
-- **Sounds** (`core/sound.ts`): synthesized pops and chimes, and notes read
-  aloud (`speak`), go through `whenFree`: while an athan sounds
+- **Sounds** (`core/sound.ts`): synthesized pops and chimes, and notes and
+  calendar reminders read aloud (`speak`), go through `whenFree`: while an athan sounds
   (`soundsHeld`, set by prayer/stage.ts) each kind waits, and the last of
   each plays once it ends. `tone` resumes an audio context the browser
   suspended. A note is announced (its chime, read aloud) once it is seen:
   the wall awake and on the family face (`features/messages`), so one that
   came while the wall slept waits for someone to wake it, not for an athan
   that lit the screen for its sequence.
+- **Calendar reminders** (`features/reminders`): each event carries
+  `alerts`, the popup reminders Google delivers for it, in minutes before
+  its start (`calendar/google.ts`: the event's own popup overrides, or its
+  calendar's `defaultReminders` from the calendar list for a timed event;
+  the API does not give a calendar's all-day defaults, so an all-day event
+  using them has none; the demo calendars have no defaults). A reminder is
+  up once the event's latest alert came up (`dueReminders`, pure in
+  `reminders/logic.ts`): one row per event, newest first, until it is
+  dismissed, whether or not the event is over, for at most
+  `REMINDER_KEPT_MS` (four weeks, inside the six weeks back the engine
+  fetches). None that came up before `settings.remindersSince` shows: the
+  wall stamps it once in a household's life, after the server answered for
+  the settings, so the past events in the window never come up.
+  Dismissals are `dismissedReminders` documents, one per event occurrence
+  (`dismissalId`, a hash of the event key), written whole, with `upTo`
+  (when the dismissed reminder came up), so a later alert of the same
+  event comes up again; Undo puts back what was there, and the wall prunes
+  dismissals older than four weeks each day. The card (`ReminderOverlay`,
+  z-index 72: over the timer's layer, under a note's) covers the family
+  face, as a note does, until each is dismissed. A reminder up keeps the
+  resting face Family, and a new one brings the family face
+  (`prayer/stage.ts`). Quiet hours are the night and sleep windows
+  (`quietAt`): a reminder that comes up in them shows without a sound and
+  does not wake the screen. Outside them, a reminder not yet announced on
+  this wall ends Sleep now (`endForcedSleep`), and is announced once seen
+  (awake, the family face shown): one chime, then one utterance for all
+  announced together (`speechFor`) when sounds are on. The keys announced
+  are kept in localStorage (`manwar.remindersAnnounced.v1`), so a reload
+  does not announce them again. A phone shows none (Google Calendar
+  notifies the phones), and its wall screen guess (`wallAsleepGuess`) does
+  not know a reminder woke the wall. `tests/e2e/reminders.spec.ts` writes
+  `remindersSince` before the wall opens, so a reminder is up at once.
 - **Activity** (`core/activity.ts`): the one source of "someone is using the
   wall" (pointer, key and input events; the on-screen keyboard sends no
   pointer events). Idle return, relock, sleep, the update check, the
@@ -658,12 +690,13 @@ flowchart LR
   `prayer/rules.ts`, unit-tested): the real clock's athan sequence
   (countdown, athan, dua, iqamah countdown; not a settings preview) shows
   over whichever face was chosen and hands it back when it ends or is
-  closed; a new note, a timer starting or a timer ending brings the family
-  face (shown after the sequence, if one is on); `FACE_IDLE_MS` (`WAKE_MS`,
+  closed; a new note, a calendar reminder coming up, a timer starting or a
+  timer ending brings the family face (shown after the sequence, if one is
+  on); `FACE_IDLE_MS` (`WAKE_MS`,
   three minutes) without a touch, and the wall falling asleep, return to
   the resting face (`restingFace`: `settings.restingFace`, Settings >
-  Display; Family while a note waits, a timer runs or the household has no
-  place yet) and put the prayer face's settings, picker, viewer and
+  Display; Family while a note or a calendar reminder waits, a timer runs
+  or the household has no place yet) and put the prayer face's settings, picker, viewer and
   preview away. Resting on Prayer, the wall asleep shows the night clock
   instead of the black sleep screen (dimmed to 8 % under Fully Kiosk, which
   can set the backlight), with no takeover on it (`clockView`), and a tap

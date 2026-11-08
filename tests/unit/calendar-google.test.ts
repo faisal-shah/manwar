@@ -93,10 +93,14 @@ const base = (over: Record<string, unknown>) => ({
   ...over,
 });
 
-async function listOne(items: unknown[], role = 'owner'): Promise<CalEvent[]> {
+async function listOne(items: unknown[], role = 'owner', defaultReminders: unknown[] = []): Promise<CalEvent[]> {
   routes.push((c) =>
     c.path === '/users/me/calendarList'
-      ? { body: calendarList([{ id: CAL, summary: CAL, accessRole: role, backgroundColor: '#9fe1e7', primary: true }]) }
+      ? {
+          body: calendarList([
+            { id: CAL, summary: CAL, accessRole: role, backgroundColor: '#9fe1e7', primary: true, defaultReminders },
+          ]),
+        }
       : undefined,
   );
   routes.push((c) => (c.path === `/calendars/${CAL}/events` ? { body: eventsPage(items) } : undefined));
@@ -138,6 +142,44 @@ describe('google calendar: reading events', () => {
     expect(ev.start).toEqual(new Date(2026, 10, 21));
     expect(ev.end).toEqual(new Date(2026, 10, 24));
     expect(ev.reminderMinutes).toBeUndefined();
+  });
+
+  it("reads the popup reminders Google delivers: the event's own, or its calendar's defaults for a timed event", async () => {
+    const at = { start: { dateTime: '2026-11-06T14:30:00-06:00' }, end: { dateTime: '2026-11-06T15:30:00-06:00' } };
+    const day = { start: { date: '2026-11-21' }, end: { date: '2026-11-22' } };
+    const evs = await listOne(
+      [
+        base({
+          id: 'own',
+          ...at,
+          reminders: {
+            useDefault: false,
+            overrides: [
+              { method: 'email', minutes: 1440 },
+              { method: 'popup', minutes: 60 },
+              { method: 'popup', minutes: 10 },
+            ],
+          },
+        }),
+        base({ id: 'none', ...at, reminders: { useDefault: false } }),
+        base({ id: 'calendars', ...at }),
+        // The calendar's all-day defaults are not in the API: an all-day event using them has none here.
+        base({ id: 'allDay', ...day }),
+        base({ id: 'allDayOwn', ...day, reminders: { useDefault: false, overrides: [{ method: 'popup', minutes: 900 }] } }),
+      ],
+      'owner',
+      [
+        { method: 'popup', minutes: 30 },
+        { method: 'email', minutes: 60 },
+      ],
+    );
+    expect(Object.fromEntries(evs.map((e) => [e.id, [e.alerts, e.reminderMinutes]]))).toEqual({
+      own: [[60, 10], 60],
+      none: [[], null],
+      calendars: [[30], undefined],
+      allDay: [[], undefined],
+      allDayOwn: [[900], 900],
+    });
   });
 
   it('titles events without a summary', async () => {
@@ -509,6 +551,7 @@ describe('google calendar: reading events', () => {
 describe('google calendar: writing events', () => {
   const timed: CalEvent = {
     key: `${CAL}::dentist1`,
+    alerts: [],
     calendarId: CAL,
     id: 'dentist1',
     title: 'Dentist',
@@ -548,6 +591,7 @@ describe('google calendar: writing events', () => {
   describe('this and following', () => {
     const occ: CalEvent = {
       key: `${CAL}::swim_20261121T153000Z`,
+      alerts: [],
       calendarId: CAL,
       id: 'swim_20261121T153000Z',
       seriesId: 'swim',
@@ -959,6 +1003,7 @@ describe('google calendar: writing events', () => {
     });
     const occ = (day: string): CalEvent => ({
       key: `${CAL}::piano_${day.replace(/-/g, '')}T220000Z`,
+      alerts: [],
       calendarId: CAL,
       id: `piano_${day.replace(/-/g, '')}T220000Z`,
       seriesId: 'piano',
@@ -1154,6 +1199,7 @@ describe('google calendar: series edits and the occurrences changed elsewhere', 
     });
   const occ: CalEvent = {
     key: `${CAL}::swim_20261121T153000Z`,
+    alerts: [],
     calendarId: CAL,
     id: 'swim_20261121T153000Z',
     seriesId: 'swim',
