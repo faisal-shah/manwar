@@ -86,6 +86,12 @@ function fetchWindow(): Range {
  */
 const loaded = signal<Range | null>(null);
 export const loadedRange: ReadonlySignal<Range | null> = loaded;
+/**
+ * When a fetch last brought events (any calendar answered) on this page,
+ * on the app's clock; null before the first. What the events say from
+ * then on is current (features/reminders writes reminders only from it).
+ */
+export const answeredAt = signal<number | null>(null);
 
 /** Is the day inside the loaded window? Read in a render, it follows the window. */
 export const isLoaded = (day: ISODate): boolean => {
@@ -247,6 +253,7 @@ async function fetchAll(): Promise<void> {
     if (stale()) return;
     const got = takeAnswers(asked, answers);
     if (got.answered.length || !got.shown.length) loaded.value = w;
+    if (got.answered.length) answeredAt.value = currentTime();
     const far = await fetchFarCountdowns(new Set(got.answered.map((c) => c.id)));
     if (stale()) return;
     // Hidden while they were looked up: left off too.
@@ -320,6 +327,7 @@ function resetForHousehold(household: string | null): void {
     calendars.value = [];
     events.value = [];
     farCountdowns.value = [];
+    answeredAt.value = null;
     sync.value = { loading: false, lastSync: null, error: null, failing: [], partial: false };
   });
   farCache.clear();

@@ -42,11 +42,30 @@ export interface Opened {
 function track(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  const failed = failedRequests(page);
   page.on('console', (m) => {
     // A failed listener or an emulator that is slow to answer is reported by the app, not a page error.
-    if (m.type() === 'error' && !/Could not reach Cloud Firestore backend/.test(m.text())) errors.push(m.text());
+    if (m.type() === 'error' && !/Could not reach Cloud Firestore backend/.test(m.text())) errors.push(failed.explain(m.text()));
   });
   return errors;
+}
+
+/**
+ * The page's failed requests, so a console "Failed to load resource" error
+ * says which request it was (the console message names only the status).
+ */
+export function failedRequests(page: Page): { explain: (message: string) => string } {
+  const seen: string[] = [];
+  page.on('response', (r) => {
+    if (r.status() >= 400) seen.push(`${r.status()} ${r.request().method()} ${r.url().split('?')[0]}`);
+  });
+  return {
+    explain: (message) => {
+      const status = /status of (\d+)/.exec(message)?.[1];
+      const which = status && [...seen].reverse().find((s) => s.startsWith(`${status} `));
+      return which ? `${message} (${which})` : message;
+    },
+  };
 }
 
 /** The wall on a demo household. */

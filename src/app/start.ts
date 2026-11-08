@@ -106,7 +106,8 @@ function startUpdates(): void {
       signedIn: session.peek().state === 'signedIn',
       idleMs: idleFor(),
       overlays: overlaysOnScreen(),
-      timerShown: !!timer.peek() && !!timerPhase.peek(),
+      // A phone shows no timer layer (it follows every wall's timer).
+      timerShown: !isPhone && !!timer.peek() && !!timerPhase.peek(),
       unsentWrites: unsentWrites.peek(),
       prayerBusy: prayerBusy.peek(),
     });

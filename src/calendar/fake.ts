@@ -28,6 +28,8 @@ interface Master {
   description?: string;
   organizer?: string;
   reminderMinutes?: number | null;
+  /** When the series last changed (as Google's `updated`); a seeded one has none. */
+  updated?: number;
 }
 
 const KEY = 'manwar.demoCalendar.v1';
@@ -193,6 +195,7 @@ function occurrence(ms: Master, day: ISODate, recurring: boolean): CalEvent {
     reminderMinutes: ms.reminderMinutes,
     // The demo calendars have no default reminders.
     alerts: ms.reminderMinutes == null ? [] : [ms.reminderMinutes],
+    updated: ms.updated,
   };
 }
 
@@ -213,6 +216,7 @@ function fromDraft(id: string, calendarId: string, d: EventDraft): Master {
     location: d.location,
     description: d.description,
     reminderMinutes: d.reminderMinutes,
+    updated: currentTime(),
   };
 }
 
@@ -293,9 +297,11 @@ export const fakeSource: CalendarSource = {
     } else if (scope === 'this') {
       const { day } = parseInstance(ev.id);
       master.overrides[day] = { title: next.title, day: next.day, startMin: next.startMin, durMin: next.durMin };
+      master.updated = currentTime();
     } else if (scope === 'following' && master.day < orig) {
       const kept = master.repeat;
       master.repeat = { ...master.repeat!, until: addDays(orig, -1) };
+      master.updated = currentTime();
       const id = `ev${Math.random().toString(36).slice(2, 10)}`;
       ms.push({ ...next, id, repeat: draft.keepRecurrence ? kept && shiftRepeat(kept, diffDays(orig, next.day)) : next.repeat });
       save(ms);

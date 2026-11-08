@@ -170,6 +170,7 @@ interface GEvent {
   attendees?: { email?: string; self?: boolean; responseStatus?: string }[];
   guestsCanModify?: boolean;
   reminders?: { useDefault?: boolean; overrides?: GReminder[] };
+  updated?: string;
   originalStartTime?: GTime;
 }
 
@@ -189,6 +190,12 @@ function popups(list: unknown): number[] {
   return list
     .filter((r): r is GReminder => r?.method === 'popup' && Number.isFinite(r.minutes) && r.minutes > -24 * 60)
     .map((r) => r.minutes);
+}
+
+/** Google's `updated` (RFC 3339) as ms; undefined when missing or unreadable. */
+function changedAt(updated: unknown): number | undefined {
+  const t = typeof updated === 'string' ? Date.parse(updated) : NaN;
+  return Number.isFinite(t) ? t : undefined;
 }
 
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -251,6 +258,7 @@ function toCalEvent(calendarId: string, g: GEvent, role: AccessRole): CalEvent {
     // A calendar's defaults are for its timed events: its all-day defaults are not in the API, so an all-day event
     // using them has none here.
     alerts: own ?? (s.allDay ? [] : (defaultAlerts.get(calendarId) ?? [])),
+    updated: changedAt(g.updated),
     timeZone: g.start.timeZone || undefined,
     endTimeZone: g.end.timeZone || undefined,
   };

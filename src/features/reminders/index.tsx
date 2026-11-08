@@ -1,6 +1,5 @@
 import { Bell } from 'lucide-preact';
 import { eventColors, profilesOf } from '../../calendar/engine';
-import { seriesOf } from '../../calendar/types';
 import { profileById, settings } from '../../data/store';
 import { EVERYONE } from '../../data/types';
 import { useLayerGuard } from '../../ui/overlays';
@@ -81,7 +80,7 @@ function Card({ due }: { due: Up[] }) {
         </header>
         <ul class="reminder-list">
           {due.map((d) => (
-            <Row key={seriesOf(d.ev)} due={d} />
+            <Row key={d.ev.key} due={d} />
           ))}
         </ul>
       </section>

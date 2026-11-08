@@ -18,6 +18,11 @@ export function whenFree(kind: string, sound: () => void): void {
   waiting.set(kind, sound);
 }
 
+/** Forget what `kind` has waiting for the athan to end (what it was about went away). */
+function dropWaiting(kind: string): void {
+  waiting.delete(kind);
+}
+
 effect(() => {
   if (soundsHeld.value || !waiting.size) return;
   const due = [...waiting.values()];
@@ -67,19 +72,92 @@ export const playChime = () =>
 
 export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
+/** Who is speaking. A note's newer reading takes the place of its older one; reminder readings each say different rows, so they queue. */
+export type SpeechKind = 'note' | 'reminder';
+const REPLACES: Record<SpeechKind, boolean> = { note: true, reminder: false };
+interface Reading {
+  kind: SpeechKind;
+  text: string;
+  /** What it reads out (reminder rows), for stopSpeaking. */
+  about: readonly string[];
+}
+/** What is waiting to be read, in order, and what is being read (kept, so Chrome does not drop the utterance early). */
+const readings: Reading[] = [];
+let reading: { r: Reading; u: SpeechSynthesisUtterance; stuck: ReturnType<typeof setTimeout> } | null = null;
+/** A reading that never ends (Chrome's speech can hang) is given up after its text's time and this much more. */
+const STUCK_AFTER_MS = 8000;
+const MS_PER_CHAR = 120;
+/** After clearing speech the engine held, a reading starts this much later (Chrome on Android may drop one started at once). */
+const AFTER_CLEAR_MS = 250;
+
+function readNext(): void {
+  if (reading || !readings.length) return;
+  const r = readings.shift()!;
+  const u = new SpeechSynthesisUtterance(r.text);
+  u.rate = 0.95;
+  const done = () => {
+    if (reading?.u !== u) return;
+    clearTimeout(reading.stuck);
+    reading = null;
+    readNext();
+  };
+  u.onend = done;
+  u.onerror = done;
+  reading = { r, u, stuck: setTimeout(done, AFTER_CLEAR_MS + STUCK_AFTER_MS + r.text.length * MS_PER_CHAR) };
+  const say = () => void (reading?.u === u && speechSynthesis.speak(u));
+  // Nothing of this page's is being read: what the engine still holds is stuck, and goes first.
+  if (speechSynthesis.speaking || speechSynthesis.pending) {
+    speechSynthesis.cancel();
+    setTimeout(say, AFTER_CLEAR_MS);
+  } else say();
+}
+
+/** Stop the reading under way (it ends; what waits is read next). */
+function stopReading(): void {
+  if (!reading) return;
+  clearTimeout(reading.stuck);
+  reading = null;
+  speechSynthesis.cancel();
+}
+
 /**
- * Read `text` aloud. It queues behind what is being read, so a note and a
- * reminder announced together are both heard; `interrupt` stops that first
- * (a note's Play button, pressed again). While an athan sounds it waits,
- * and the last of each `kind` waiting is read once it ends: each announcer
- * names its own kind, so one never drops another's.
+ * Read `text` aloud, after what is being read: a note and a reminder
+ * announced together are both heard. A note's newer reading takes the
+ * place of its older one, read or waiting (a note that replaced another on
+ * the wall); reminder readings queue. `interrupt` reads it at once (a
+ * note's Play button), and what it stopped is read again after it.
+ * `about` names what it reads (stopSpeaking). While an athan sounds it
+ * waits (whenFree), the last of each kind.
  */
-export function speak(text: string, { kind, interrupt = false }: { kind: 'note' | 'reminder'; interrupt?: boolean }): void {
+export function speak(
+  text: string,
+  { kind, interrupt = false, about = [] }: { kind: SpeechKind; interrupt?: boolean; about?: readonly string[] },
+): void {
   if (!canSpeak()) return;
   whenFree(`speak:${kind}`, () => {
-    if (interrupt) speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.95;
-    speechSynthesis.speak(u);
+    if (REPLACES[kind]) for (let i = readings.length - 1; i >= 0; i--) if (readings[i].kind === kind) readings.splice(i, 1);
+    const r = { kind, text, about };
+    const stopped = reading?.r;
+    if (stopped && (interrupt || (REPLACES[kind] && stopped.kind === kind))) {
+      stopReading();
+      readings.unshift(r);
+      if (stopped.kind !== kind) readings.splice(1, 0, stopped);
+    } else if (interrupt) readings.unshift(r);
+    else readings.push(r);
+    readNext();
   });
+}
+
+/**
+ * Stop and drop what `kind` has to read (its note dismissed), or only the
+ * readings `keep` refuses by what they are about (reminders: those whose
+ * rows were all dismissed). One waiting for an athan to end goes too.
+ */
+export function stopSpeaking(kind: SpeechKind, keep: (about: readonly string[]) => boolean = () => false): void {
+  if (!keep([])) dropWaiting(`speak:${kind}`);
+  for (let i = readings.length - 1; i >= 0; i--) if (readings[i].kind === kind && !keep(readings[i].about)) readings.splice(i, 1);
+  if (reading?.r.kind === kind && !keep(reading.r.about)) {
+    stopReading();
+    readNext();
+  }
 }

@@ -1,5 +1,5 @@
 import { expect, type Page } from '@playwright/test';
-import { FS, OWNER } from './phone-helpers';
+import { failedRequests, FS, OWNER } from './phone-helpers';
 
 /*
  * Helpers for the prayer face's specs. The prayer clock's settings are the
@@ -85,8 +85,9 @@ const FORECAST = {
 export function trackErrors(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  const failed = failedRequests(page);
   page.on('console', (m) => {
-    if (m.type() === 'error' && !/Could not reach Cloud Firestore backend/.test(m.text())) errors.push(m.text());
+    if (m.type() === 'error' && !/Could not reach Cloud Firestore backend/.test(m.text())) errors.push(failed.explain(m.text()));
   });
   return errors;
 }

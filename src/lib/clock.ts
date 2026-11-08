@@ -24,3 +24,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const currentTime = () => Date.now() + offset;
+
+// A pinned clock (tests, screenshots) is offered to the page's scripts, so a test stamps what it changes on the
+// app's time (tests/e2e/demo-helpers.ts).
+if (pinned && typeof window !== 'undefined') (window as { manwarNow?: () => number }).manwarNow = currentTime;

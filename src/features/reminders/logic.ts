@@ -1,4 +1,4 @@
-import { seriesOf, type CalEvent } from '../../calendar/types';
+import type { CalEvent } from '../../calendar/types';
 import { inWindow } from '../../core/sleep';
 import type { Reminder, Settings } from '../../data/types';
 import { hash53 } from '../../lib/hash';
@@ -17,20 +17,22 @@ import {
 /*
  * Calendar reminders on the wall, pure (features/reminders/state.ts applies
  * them; tests/unit/reminders.test.ts). A reminder comes up when its time
- * passes while a wall is watching: the wall writes it down then (`cameUp`),
- * and the card shows what was written down (`remindersUp`). Working it out
- * from the events alone would bring back every past reminder an edit moved
- * (a series given a reminder, or a later time, for all its events).
+ * passes: the wall writes it down then (`cameUp`), and the card shows what
+ * was written down (`remindersUp`). Working it out from the events alone
+ * would bring back every past reminder an edit moved (a series given a
+ * reminder, or a later time, for all its events). A wall that looks late
+ * (an event the polling brought after its reminder's time, a wall that was
+ * off or offline) writes down only reminders of events unchanged since
+ * their time, as Google itself would have shown them then.
  */
 
 /** An undismissed reminder stays up this long after it came up, then drops off; older ones are pruned. */
 export const REMINDER_KEPT_MS = 28 * 86_400_000;
 
 /**
- * A reminder whose time passed this recently still comes up: the calendar
- * is fetched every few minutes, so an event added just before its reminder
- * reaches the wall after it. One further back (an edit that moved a
- * reminder into the past) never comes up.
+ * How far before its last look a wall looks again: the calendar is fetched
+ * every few minutes, so an event added just before its reminder reaches the
+ * wall after the reminder's time.
  */
 export const NOTICE_GRACE_MS = 15 * 60_000;
 
@@ -54,15 +56,20 @@ export function alertTimes(ev: CalEvent): number[] {
   });
 }
 
-/** The reminders of `events` whose time is in (from, to]: those that came up meanwhile, to write down. */
+/**
+ * The reminders of `events` that came up in (from, to], to write down: each
+ * whose time is in it, of an event that has not changed since that time
+ * (an edit that moved a reminder into the past brings it up nowhere).
+ */
 export function cameUp(events: readonly CalEvent[], from: number, to: number): Reminder[] {
   const out: Reminder[] = [];
   for (const ev of events)
-    for (const at of alertTimes(ev)) if (at > from && at <= to) out.push({ id: reminderId(ev.key, at), eventKey: ev.key, at });
+    for (const at of alertTimes(ev))
+      if (at > from && at <= to && (ev.updated ?? 0) <= at) out.push({ id: reminderId(ev.key, at), eventKey: ev.key, at });
   return out;
 }
 
-/** A row of the wall's card: an event (a series' occurrences share one row), shown by its latest reminder up. */
+/** A row of the wall's card: an event occurrence, shown by its latest reminder up. */
 export interface Up {
   /** The latest reminder's id: announced and woken for once. */
   id: string;
@@ -74,23 +81,27 @@ export interface Up {
 
 /**
  * The rows up at `now`: undismissed reminders no older than
- * REMINDER_KEPT_MS whose event is on the wall (one deleted, or on a
- * calendar hidden, shows none), one row per series or one-off event with
- * its latest reminder. Newest first.
+ * REMINDER_KEPT_MS whose event is on the wall with that reminder still
+ * (one deleted, on a calendar hidden, or moved, or its reminder changed,
+ * since: a wall that wrote it from out-of-date events, offline, is
+ * overruled by the events as they are), one row per occurrence with its
+ * latest reminder. Newest first.
  */
 export function remindersUp(reminders: readonly Reminder[], events: readonly CalEvent[], now: number): Up[] {
   const byKey = new Map(events.map((e) => [e.key, e]));
+  const times = new Map<string, number[]>();
   const rows = new Map<string, Up>();
   for (const r of reminders) {
     if (r.dismissedAt !== undefined || r.at > now || r.at < now - REMINDER_KEPT_MS) continue;
     const ev = byKey.get(r.eventKey);
     if (!ev) continue;
-    const series = seriesOf(ev);
-    const row = rows.get(series);
-    if (!row) rows.set(series, { id: r.id, ev, at: r.at, ids: [r.id] });
+    if (!times.has(ev.key)) times.set(ev.key, alertTimes(ev));
+    if (!times.get(ev.key)!.includes(r.at)) continue;
+    const row = rows.get(ev.key);
+    if (!row) rows.set(ev.key, { id: r.id, ev, at: r.at, ids: [r.id] });
     else {
       row.ids.push(r.id);
-      if (r.at > row.at) Object.assign(row, { id: r.id, ev, at: r.at });
+      if (r.at > row.at) Object.assign(row, { id: r.id, at: r.at });
     }
   }
   return [...rows.values()].sort(

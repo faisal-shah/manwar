@@ -70,6 +70,16 @@ describe('when a reminder comes up', () => {
     ]);
     expect(cameUp([dentist], at('2026-11-08T14:00'), at('2026-11-08T14:19'))).toEqual([]);
   });
+
+  it('only for an event unchanged since its time: an edit that put a reminder in the past brings it up nowhere', () => {
+    const window = [at('2026-11-08T13:50'), at('2026-11-08T14:05')] as const;
+    // Added at 13:58 (the wall hears of it after 14:00): it was there when its reminder came up.
+    const added = ev('added', '2026-11-08T14:30', [30], { updated: at('2026-11-08T13:58') });
+    expect(cameUp([added], ...window)).toHaveLength(1);
+    // Given its reminder, or moved earlier, at 14:03: Google never showed that reminder.
+    const edited = ev('edited', '2026-11-08T14:30', [30], { updated: at('2026-11-08T14:03') });
+    expect(cameUp([edited], ...window)).toEqual([]);
+  });
 });
 
 describe('the rows up', () => {
@@ -91,7 +101,7 @@ describe('the rows up', () => {
     expect(staleReminders([r], r.at + REMINDER_KEPT_MS)).toEqual([]);
   });
 
-  it('show a series once, by its latest reminder, and Dismiss takes all of it', () => {
+  it('show an occurrence once, by its latest reminder, and a daily series once a day', () => {
     const mon = ev('swim_1', '2026-11-02T16:00', [60], { seriesId: 'swim' });
     const tue = ev('swim_2', '2026-11-03T16:00', [60], { seriesId: 'swim' });
     const homework = ev('homework', '2026-11-03T08:00', [1440, 60]);
@@ -106,10 +116,19 @@ describe('the rows up', () => {
       now,
     );
     expect(rows(up)).toEqual([
-      ['swim_2', '15:00', 2],
+      ['swim_2', '15:00', 1],
       ['homework', '07:00', 2],
+      ['swim_1', '15:00', 1],
     ]);
-    expect(up[0].id).toBe(reminderId(tue.key, at('2026-11-03T15:00')));
+    expect(up[1].id).toBe(reminderId(homework.key, at('2026-11-03T07:00')));
+  });
+
+  it('show nothing for a reminder its event no longer has: moved, or its reminder changed, since it was written', () => {
+    // An offline wall wrote the 14:00 reminder from out-of-date events; the dentist had moved to 15:00.
+    const r = came(dentist, at('2026-11-08T14:00'));
+    expect(remindersUp([r], [{ ...dentist, start: new Date('2026-11-08T15:00') }], now)).toEqual([]);
+    expect(remindersUp([r], [{ ...dentist, alerts: [15] }], now)).toEqual([]);
+    expect(remindersUp([r], [dentist], now)).toHaveLength(1);
   });
 
   it('stack newest first', () => {

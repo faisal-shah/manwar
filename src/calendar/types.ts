@@ -55,6 +55,12 @@ export interface CalEvent {
    * The wall shows them (features/reminders).
    */
   alerts: number[];
+  /**
+   * When the event last changed (Google's `updated`, ms), when known: a
+   * reminder whose time passed before then never comes up late
+   * (features/reminders: the edit moved it into the past).
+   */
+  updated?: number;
   /** Timed events: the time zones Google keeps the start and end in, when set (edits keep them). */
   timeZone?: string;
   endTimeZone?: string;

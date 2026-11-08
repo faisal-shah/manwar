@@ -282,9 +282,14 @@ flowchart LR
   backlight is up for it, and the wall sleeps again when it ends untouched
   (a tap during it keeps the wall awake 3 minutes, as any touch does).
 - **Sounds** (`core/sound.ts`): synthesized pops and chimes, and notes and
-  calendar reminders read aloud (`speak`, which queues behind what is
-  being read; each announcer names its own `kind`, and chimes within a
-  second sound as one), go through `whenFree`: while an athan sounds
+  calendar reminders read aloud (`speak`: the page's own queue, one
+  reading at a time; a note's newer reading takes the place of its older
+  one, reminder readings queue, each naming the rows it reads (`about`);
+  `interrupt` reads at once and the stopped one after; `stopSpeaking` on a
+  dismissal; speech the engine still holds is cleared first and the
+  reading starts a moment later, and a reading that never ends is given
+  up), with chimes within a second sounding as one, go through
+  `whenFree`: while an athan sounds
   (`soundsHeld`, set by prayer/stage.ts) each kind waits, and the last of
   each plays once it ends. `tone` resumes an audio context the browser
   suspended. A note is announced (its chime, read aloud) once it is seen:
@@ -299,37 +304,52 @@ flowchart LR
   using them has none; the demo calendars have no defaults). An all-day
   event's reminder falls on the wall clock (`alertTimes`: 900 minutes is
   the day before at 9 AM, across a clock change too). A reminder comes up
-  when its time passes while a wall watches: the wall writes it down then
-  (`reminders`, one document per reminder, id `reminderId(eventKey, at)`,
-  written by every wall that sees it, a merge that keeps `dismissedAt`),
-  and the card shows what was written down (`remindersUp`). It looks at
-  the window since its own last look (`manwar.remindersChecked.v1`, moved
-  on once a fetch answered since the page opened; a new wall starts from
-  now), less `NOTICE_GRACE_MS` (15 minutes) for an event the polling
-  brings late; an edit that moves reminders into the past (a series given
-  a reminder, or a later time, for all its events; a calendar's default
-  changed) brings none of them up. The card has one row per series or
-  one-off event, by its latest reminder up; Dismiss stamps `dismissedAt` on
-  all of the row's reminders (Undo takes it off), and a row stays until
-  dismissed, whether or not the event is over, for at most
-  `REMINDER_KEPT_MS` (four weeks; the wall prunes older ones daily). An
-  event deleted, or on a calendar hidden, shows no row. The card
-  (`ReminderOverlay`, layer `--z-reminders`: over a running timer, under
-  Time's up and a note) covers the family face, as a note does, until each
-  is dismissed. A reminder up keeps an awake wall resting on Family, and a
-  new one brings the family face (`prayer/stage.ts`); asleep, the night
-  screen stays, and waking shows it. Quiet hours are the night and sleep
-  windows (`quietAt`): a reminder that comes up in them shows without a
-  sound and does not wake the screen. Outside them, a row not yet
-  announced on this wall wakes it once as a tap does (`holdAwake`: Sleep
-  now resumes when the wall is left alone) and is announced once seen
-  (awake, the family face shown): one chime, then the rows read together
-  (`speechFor`, three by name) when sounds are on. Only rows up for less
-  than 12 hours are announced (`toAnnounce`; an older one, on a wall that
-  was off or a new tablet, shows silently); the ids announced are kept in
-  localStorage (`manwar.remindersAnnounced.v1`, pruned by age). A phone
-  shows none (Google Calendar notifies the phones), and its wall screen
-  guess (`wallAsleepGuess`) does not know a reminder woke the wall.
+  when its time passes: a wall writes it down then (`reminders`, one
+  document per reminder, id `reminderId(eventKey, at)`, written by every
+  wall that sees it, a merge that keeps `dismissedAt`), and the card shows
+  what was written down (`remindersUp`) while the event, as it is now,
+  still has that reminder (moved since, its reminder changed, deleted, on
+  a calendar hidden: no row; this overrules a wall that wrote one offline
+  from out-of-date events). Each wall looks from its own mark
+  (`manwar.remindersLooked.v1`, per household; a new wall, or one that
+  served another household, starts from now; it follows the clock back),
+  less `NOTICE_GRACE_MS` (15 minutes) for an event the polling brings late,
+  once a fetch brought events on this page (`answeredAt` in the engine;
+  never from the offline snapshot alone) and the server answered for the
+  reminders (a cache from before the wall was off would announce what
+  another wall dismissed). It restarts for each household the page serves
+  (a reconnect may change it in place). The mark moves only to the last
+  fetch that answered, so a wall offline, frozen or held back by Google
+  looks again over that time. A reminder whose time is already past when
+  the wall looks comes up only for an event unchanged since then
+  (`CalEvent.updated`, Google's `updated`; the demo source stamps its own
+  writes): an edit that moved reminders into the past (a series given a
+  reminder or an earlier time, This and following, a calendar default)
+  brings none of them up, as Google shows none. The card has one row per
+  occurrence, by its latest reminder up; Dismiss stamps `dismissedAt` on
+  all of the row's reminders (Undo takes it off) and stops a reading once
+  every row it reads out is dismissed; a row stays until dismissed, whether
+  or not the event is over, for at most `REMINDER_KEPT_MS` (four weeks;
+  the wall prunes older ones daily). The card (`ReminderOverlay`, layer
+  `--z-reminders`: over a running timer, under Time's up and a note) covers
+  the family face, as a note does, until each is dismissed. A reminder up
+  keeps an awake wall resting on Family, and a new one brings the family
+  face (`prayer/stage.ts`); asleep, the night screen stays, and waking
+  shows it. Quiet hours are the night and sleep windows (`quietAt`): a
+  reminder that comes up in them shows without a sound and does not wake
+  the screen. Outside them, a row not yet announced on this wall wakes it
+  once as a tap does (`holdAwake`: Sleep now resumes when the wall is left
+  alone) and is announced once seen (awake, the family face shown; never
+  during the athan sequence, which would outlast the wake): one chime, then
+  1.7 seconds later the rows still up read together (`speechFor`, three by
+  name) when sounds are on. A row counts as announced when its reading is
+  queued, so a reload between the chime and then announces it again. Only
+  rows up for less than 12 hours are announced (`toAnnounce`; an older
+  one, on a wall that was off or a new tablet, shows silently); the ids
+  announced are kept in localStorage (`manwar.remindersAnnounced.v1`,
+  pruned by age). A phone shows none (Google Calendar notifies the phones),
+  and its wall screen guess (`wallAsleepGuess`) does not know a reminder
+  woke the wall.
 
 ## Phone companion
 
@@ -700,7 +720,10 @@ flowchart LR
   preview away. Resting on Prayer, the wall asleep shows the night clock
   instead of the black sleep screen (dimmed to 8 % under Fully Kiosk, which
   can set the backlight), with no takeover on it (`clockView`), and a tap
-  on it wakes the wall (`sleeping` && the prayer face: `wake()`). A
+  on it wakes the wall (`sleeping` && the prayer face: `wake()`) with the
+  sleep screen's tap rules: the second tap of the double tap that chose
+  Sleep now does not wake it, and the rest of a waking double tap presses
+  nothing on the face it wakes to (`swallowRestOfTap`). A
   sleeping wall (`scheduledSleep`, before the athan's hold) is woken only
   by a phase that sounds (`inSequence`, `sounds`: the athan's recording
   on; never the iqamah countdown), so the iqamah countdown and an athan
@@ -911,7 +934,9 @@ red l c h)) { color: <the ink>; }`: a WebView without relative colors
 - `npm test` (unit, `TZ=America/Chicago`), `npx tsc --noEmit`,
   `npm run test:e2e` (needs the emulators), `cd functions && npm test`.
 - e2e helpers: `tests/e2e/demo-helpers.ts` seeds the demo calendar
-  (`seedDemoCalendar`, `demoTimed`, `demoAllDay`, `editDemoCalendar`),
+  (`seedDemoCalendar`, `demoTimed`, `demoAllDay`, `editDemoCalendar`,
+  which stamps an edit on the app's clock: a page with `?now=` offers it
+  as `window.manwarNow`),
   captures what the wall reads aloud and plays (`listenToWall`) and reads
   what reached the server (`serverDocs`, `untilOnServer`). The demo keeps
   Firestore in memory, so a spec waits for the server (`untilOnServer`)
@@ -963,6 +988,14 @@ the tests for it:
   nothing changed (`upReminders`).
 - **A helper written for one caller** (speech, a dedupe list, a gate's
   selector) taken up by another: read its assumptions before reusing it.
+- **Catching up** (a device back on, back online, or hearing late): only
+  what was true at the time comes up; data that changed since is not
+  read back into the past (`CalEvent.updated`).
+- **A fix's own test**: each regression test fails with the fix taken
+  out. Check that once, with a build that succeeded (a failed build
+  leaves the last `dist/` for e2e to run against). A test that something
+  does not show also shows that the code ran: a positive control,
+  something else that must show after the same reload.
 
 ## Gotchas
 

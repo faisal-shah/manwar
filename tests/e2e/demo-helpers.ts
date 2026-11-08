@@ -46,10 +46,17 @@ export async function seedDemoCalendar(page: Page, masters: object[]): Promise<v
   await page.addInitScript(demoCalendarScript(masters));
 }
 
-/** Change the page's demo calendar in place (the next fetch, or a reload, reads it). */
-export async function editDemoCalendar(page: Page, edit: (masters: Record<string, unknown>[]) => void): Promise<void> {
+/**
+ * Change the page's demo calendar in place (the next fetch, or a reload,
+ * reads it). `now` is the app's clock (`?now=` pinned, else the page's),
+ * for an edit's `updated`, as the demo source stamps its own writes.
+ */
+export async function editDemoCalendar(
+  page: Page,
+  edit: (masters: Record<string, unknown>[], now: number) => void,
+): Promise<void> {
   const masters = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!) as Record<string, unknown>[], CALENDAR_KEY);
-  edit(masters);
+  edit(masters, await page.evaluate(() => (window as { manwarNow?: () => number }).manwarNow?.() ?? Date.now()));
   await page.evaluate(([key, json]) => localStorage.setItem(key, json), [CALENDAR_KEY, JSON.stringify(masters)] as const);
 }
 
@@ -63,7 +70,11 @@ export async function listenToWall(page: Page): Promise<{ spoken: () => Promise<
     const w = window as unknown as { __spoken: string[]; __tones: number };
     w.__spoken = [];
     w.__tones = 0;
-    speechSynthesis.speak = (u: SpeechSynthesisUtterance) => void w.__spoken.push(u.text);
+    // Each reading ends at once (the wall reads its queue one at a time, on each one's end).
+    speechSynthesis.speak = (u: SpeechSynthesisUtterance) => {
+      w.__spoken.push(u.text);
+      setTimeout(() => u.onend?.(new Event('end') as SpeechSynthesisEvent), 0);
+    };
     speechSynthesis.cancel = () => {};
     const create = AudioContext.prototype.createOscillator;
     AudioContext.prototype.createOscillator = function (this: AudioContext) {

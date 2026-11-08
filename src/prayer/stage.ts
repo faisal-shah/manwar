@@ -11,6 +11,7 @@ import { athanSounding, unlockAudio } from './audio';
 import { previewing } from './core/clock';
 import { FACE_IDLE_MS, inSequence, prayerBusyNow, restingFace } from './rules';
 import { audioBlocked, clock, endPreview, picking, place, settings, settingsOpen, viewer } from './store';
+import { secondTapOf, swallowRestOfTap, tapMark } from '../ui/overlays';
 
 const IDLE_CHECK_MS = 15_000;
 
@@ -63,12 +64,20 @@ export function startStage(): void {
     athanBlocked.value = audioBlocked.value;
   });
   // A tap anywhere lets a blocked athan play (a click: on a touchscreen only the whole tap lets a page
-  // start sound), and wakes the night clock (the family face's sleep screen is under it).
+  // start sound), and wakes the night clock (the family face's sleep screen is under it), with its rules: the
+  // second tap of the double tap that put the wall to sleep (Sleep now) does not wake it, and the rest of a
+  // double tap that wakes it presses nothing on the face it wakes to (a waiting note's OK!).
+  let asleepFrom = tapMark();
+  effect(() => {
+    if (sleeping.value) asleepFrom = tapMark();
+  });
   document.addEventListener(
     'click',
-    () => {
+    (e) => {
       if (audioBlocked.peek()) unlockAudio();
-      if (sleeping.peek() && shownFace.peek() === 'prayer') wake();
+      if (!sleeping.peek() || shownFace.peek() !== 'prayer' || secondTapOf(asleepFrom, e.clientX, e.clientY)) return;
+      wake();
+      swallowRestOfTap();
     },
     { capture: true },
   );

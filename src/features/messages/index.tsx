@@ -2,7 +2,7 @@ import { useEffect, useState } from 'preact/hooks';
 import { Play, StickyNote } from 'lucide-preact';
 import { shownFace } from '../../app/face';
 import { sleeping } from '../../core/display';
-import { canSpeak, playChime, speak } from '../../core/sound';
+import { canSpeak, playChime, speak, stopSpeaking } from '../../core/sound';
 import { asParent } from '../../core/lock';
 import { profileById, settings } from '../../data/store';
 import type { Message } from '../../data/types';
@@ -124,6 +124,7 @@ function Note({ m, more }: { m: Message; more: number }) {
   const guard = useLayerGuard();
   const ok = () => {
     dismissMessage(m.id);
+    stopSpeaking('note');
     // What was under the note, or the next note, is now under the finger.
     swallowRestOfTap();
   };

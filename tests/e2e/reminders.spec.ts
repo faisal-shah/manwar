@@ -66,16 +66,23 @@ test('a wall back on catches up: reminders stack newest first, past events inclu
     timed('swim', 'Swim', '2026-11-04', '10:15', 10),
     allDay('homework', 'Homework due', '2026-11-03', 540),
   ]);
-  // This wall last looked on Nov 2 in the morning (it was off since).
-  await page.addInitScript(() =>
-    localStorage.setItem('manwar.remindersChecked.v1', String(Date.parse('2026-11-02T08:00:00-06:00'))),
+  const { household, errors } = await openWall(page, '2026-11-04T10:06', {}, { face: 'family', place: null });
+  await expect(card(page, '2 reminders')).toBeVisible();
+  await expect.poll(sound.spoken).toEqual(['Reminders: Swim, today at 10:15 AM. Dentist, today at 10:30 AM.']);
+  // Say this wall had been off since Nov 2 in the morning: back on, it looks again from there.
+  await untilOnServer(household, 'reminders', (docs) => docs.length === 2);
+  await page.evaluate(
+    (hid) =>
+      localStorage.setItem('manwar.remindersLooked.v1', JSON.stringify({ hid, at: Date.parse('2026-11-02T08:00:00-06:00') })),
+    `demo-${household}`,
   );
-  const { errors } = await openWall(page, '2026-11-04T10:06', {}, { face: 'family', place: null });
+  await page.reload();
   const stack = card(page, '3 reminders');
   await expect(stack.locator('.reminder-title')).toHaveText(['Swim', 'Dentist', 'Homework due']);
   await expect(stack.locator('.reminder-when').nth(2)).toHaveText('Yesterday');
-  // Homework's came up two days ago: shown, not read out.
-  await expect.poll(sound.spoken).toEqual(['Reminders: Swim, today at 10:15 AM. Dentist, today at 10:30 AM.']);
+  // Homework's came up two days ago: shown, not read out; the others were read already.
+  await page.waitForTimeout(2500);
+  expect(await sound.spoken()).toEqual([]);
 
   await stack.locator('.reminder-row', { hasText: 'Swim' }).getByRole('button', { name: 'Dismiss' }).click();
   const two = card(page, '2 reminders');
@@ -114,11 +121,17 @@ test('an edit that moves a series’ reminders into the past brings none of them
   await expect(card(page)).toHaveCount(0);
   await dismissedOnServer(household, 1);
 
-  // The series' reminder becomes 15 minutes: every past day's moves later, into the past.
-  await editDemoCalendar(page, (ms) => void (ms[0].reminderMinutes = 15));
+  // The series' reminder becomes 15 minutes: every past day's moves later, into the past. Meanwhile a phone
+  // added Snack at 10:00, whose reminder came up at 10:05 before the wall heard of it.
+  await editDemoCalendar(page, (ms, now) => {
+    Object.assign(ms[0], { reminderMinutes: 15, updated: now });
+    ms.push({ ...timed('snack', 'Snack', '2026-11-04', '10:35', 30), updated: Date.parse('2026-11-04T10:00:00-06:00') });
+  });
   await page.reload();
-  await expect(page.locator('.shell')).toBeVisible({ timeout: 30_000 });
-  await page.waitForTimeout(2000);
+  // The wall looked again (Snack came up), and none of the medicine's past reminders did.
+  await expect(card(page, 'Reminder')).toContainText('Snack', { timeout: 30_000 });
+  await expect(card(page, 'Reminder')).not.toContainText('Medicine');
+  await card(page, 'Reminder').getByRole('button', { name: 'Dismiss' }).click();
   await expect(card(page)).toHaveCount(0);
   // Today's new reminder comes up at its time, once.
   await page.clock.fastForward('10:00');
@@ -198,5 +211,54 @@ test('at night a reminder waits silent until the night window ends; by day it wa
   // ...and, left alone, goes back to the sleep asked for.
   await page.clock.fastForward('03:30');
   await expect(sleepScreen).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('an edit within minutes of a dismissed reminder does not bring it back', async ({ page }) => {
+  await calendar(page, [timed('dentist', 'Dentist', '2026-11-04', '10:30', 30)]);
+  const { household, errors } = await openWall(page, '2026-11-04T10:05', {}, { face: 'family', place: null });
+  await card(page, 'Reminder').getByRole('button', { name: 'Dismiss' }).click();
+  await dismissedOnServer(household, 1);
+  // Moved five minutes earlier: its reminder is now 9:55, ten minutes ago, but the event changed since.
+  // Meanwhile a phone added Snack at 10:00, whose reminder came up at 10:05 before the wall heard of it.
+  await editDemoCalendar(page, (ms, now) => {
+    Object.assign(ms[0], { startMin: 10 * 60 + 25, updated: now });
+    ms.push({ ...timed('snack', 'Snack', '2026-11-04', '10:35', 30), updated: Date.parse('2026-11-04T10:00:00-06:00') });
+  });
+  await page.reload();
+  await expect(page.locator('[data-event="family@demo::dentist"]').first()).toContainText('10:25', { timeout: 30_000 });
+  // The wall looked again (Snack came up), and the moved Dentist did not come back.
+  await expect(card(page, 'Reminder')).toContainText('Snack');
+  await expect(card(page, 'Reminder')).not.toContainText('Dentist');
+  expect(errors).toEqual([]);
+});
+
+test('a double tap that wakes the night clock shows a waiting reminder, and dismisses nothing', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-11-04T21:58:00-06:00') });
+  await calendar(page, [timed('flight', 'Flight', '2026-11-05', '06:00', 480)]);
+  const { household, errors } = await openWall(
+    page,
+    '',
+    {},
+    {
+      face: 'prayer',
+      wall: { restingFace: 'prayer', night: { enabled: true, from: '21:30', to: '06:30' } },
+    },
+  );
+  const at = await page.evaluate(() => Date.now());
+  await writeFields(household, 'commands/display', { id: 'display', kind: 'sleep', nonce: 'night', at });
+  await expect(page.locator('.prayer-face')).toBeVisible();
+  // At 22:00 the flight's reminder comes up, in the night window: silent, and the night clock stays.
+  await page.clock.fastForward('02:30');
+  const dismiss = page.locator('.reminder-dismiss');
+  await expect(dismiss).toBeAttached();
+  await expect(page.locator('.prayer-face')).toBeVisible();
+  // A double tap where Dismiss sits under the night clock.
+  const box = (await dismiss.boundingBox())!;
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(page.locator('.prayer-face')).toHaveCount(0);
+  await expect(card(page, 'Reminder')).toContainText('Flight');
+  await page.waitForTimeout(1000);
+  await expect(card(page, 'Reminder')).toContainText('Flight');
   expect(errors).toEqual([]);
 });
