@@ -2,17 +2,17 @@ import { useEffect, useState } from 'preact/hooks';
 import { Play, StickyNote } from 'lucide-preact';
 import { shownFace } from '../../app/face';
 import { sleeping } from '../../core/display';
-import { playChime } from '../../core/sound';
+import { canSpeak, playChime, speak } from '../../core/sound';
 import { asParent } from '../../core/lock';
 import { profileById, settings } from '../../data/store';
 import type { Message } from '../../data/types';
 import { nowMs } from '../../lib/clock';
 import { stored } from '../../lib/stored';
 import { Button, Field, useAutoFocus } from '../../ui/controls';
-import { Sheet } from '../../ui/overlays';
+import { Sheet, swallowRestOfTap, useLayerGuard } from '../../ui/overlays';
 import { Avatar, ProfilePicker } from '../../ui/profile';
 import { MAX_MESSAGE_LENGTH, messageSize, timeAgo } from './logic';
-import { canSpeak, composerOpen, dismissMessage, openComposer, pending, postMessage, speak } from './state';
+import { composerOpen, dismissMessage, openComposer, pending, postMessage } from './state';
 import './messages.css';
 import { plural } from '../../lib/text';
 
@@ -117,11 +117,18 @@ function Note({ m, more }: { m: Message; more: number }) {
     announced.value = [...announced.peek(), m.id].slice(-ANNOUNCED_KEPT);
     playChime();
     if (!m.readAloud || !settings.value.sounds) return;
-    const id = setTimeout(() => speak(m.text), SPEAK_AFTER_CHIME_MS);
+    const id = setTimeout(() => speak(m.text, { kind: 'note' }), SPEAK_AFTER_CHIME_MS);
     return () => clearTimeout(id);
   }, [m.id, seen]);
+  // It comes up by itself, maybe under a tap (or in place of the note just dismissed).
+  const guard = useLayerGuard();
+  const ok = () => {
+    dismissMessage(m.id);
+    // What was under the note, or the next note, is now under the finger.
+    swallowRestOfTap();
+  };
   return (
-    <div class="message-layer" role="dialog" aria-label="Message">
+    <div {...guard} class="message-layer" role="dialog" aria-label="Message">
       <article class="message-note" style={{ '--c': NOTE_COLOR }}>
         <div class="message-content">
           <p class={`message-text size-${messageSize(m.text)}`} dir="auto">
@@ -138,11 +145,16 @@ function Note({ m, more }: { m: Message; more: number }) {
             <span>{timeAgo(m.createdAt, nowMs.value)}</span>
           </p>
           <div class="message-actions">
-            <button type="button" class="message-ok" onClick={() => dismissMessage(m.id)}>
+            <button type="button" class="message-ok" onClick={ok}>
               OK!
             </button>
             {canSpeak() && (
-              <button type="button" class="message-play" aria-label="Read aloud" onClick={() => speak(m.text)}>
+              <button
+                type="button"
+                class="message-play"
+                aria-label="Read aloud"
+                onClick={() => speak(m.text, { kind: 'note', interrupt: true })}
+              >
                 <Play size="3.2rem" strokeWidth={2} />
               </button>
             )}

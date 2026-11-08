@@ -35,7 +35,8 @@ it stays awake while someone is using it.
 **Reminders**: when a calendar event's reminder comes up, the wall chimes,
 reads it aloud and shows it until someone dismisses it (several stack, with
 Dismiss all). At night (the night and sleep windows) it appears without a
-sound and is announced when they end; by day it wakes a wall put to sleep.
+sound and is announced when they end; by day it wakes a wall put to sleep
+for a few minutes.
 The Google Calendar app's own notifications on the tablet are best turned
 off, or each reminder sounds twice.
 **Settings** covers people, calendars, display (night mode, text size, hidden

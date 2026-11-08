@@ -1,23 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import type { CalEvent } from '../../src/calendar/types';
 import { DEFAULT_SETTINGS } from '../../src/data/settings';
-import type { ReminderDismissal } from '../../src/data/types';
+import type { Reminder } from '../../src/data/types';
 import {
-  dismissalId,
-  dismissalsOf,
-  dueKey,
-  dueReminders,
+  alertTimes,
+  ANNOUNCE_WITHIN_MS,
+  cameUp,
   quietAt,
   REMINDER_KEPT_MS,
+  reminderId,
+  remindersUp,
   soonText,
   speechFor,
-  staleDismissals,
+  staleReminders,
+  toAnnounce,
   whenText,
+  type Up,
 } from '../../src/features/reminders/logic';
 
 /** Calendar reminders on the wall (features/reminders/logic.ts). TZ=America/Chicago. */
 
 const at = (s: string) => new Date(s).getTime();
+const hhmm = (t: number) => new Date(t).toTimeString().slice(0, 5);
 const ev = (id: string, start: string, alerts: number[], over: Partial<CalEvent> = {}): CalEvent => ({
   key: `fam::${id}`,
   calendarId: 'fam',
@@ -30,92 +34,116 @@ const ev = (id: string, start: string, alerts: number[], over: Partial<CalEvent>
   alerts,
   ...over,
 });
-const dismissed = (e: CalEvent, upTo: number): ReminderDismissal => ({
-  id: dismissalId(e.key),
+const allDay = (id: string, day: string, alerts: number[], days = 1): CalEvent =>
+  ev(id, `${day}T00:00`, alerts, { allDay: true, end: new Date(new Date(`${day}T00:00`).getTime() + days * 86_400_000) });
+const came = (e: CalEvent, t: number, over: Partial<Reminder> = {}): Reminder => ({
+  id: reminderId(e.key, t),
   eventKey: e.key,
-  upTo,
-  dismissedAt: upTo,
+  at: t,
+  ...over,
 });
-const SINCE = at('2026-11-01T00:00');
-const keys = (d: { ev: CalEvent; at: number }[]) => d.map((x) => [x.ev.id, new Date(x.at).toTimeString().slice(0, 5)]);
+const rows = (r: Up[]) => r.map((x) => [x.ev.id, hhmm(x.at), x.ids.length]);
 
-describe('which reminders are up', () => {
+describe('when a reminder comes up', () => {
+  it("a timed event's: its minutes before the start", () => {
+    expect(alertTimes(ev('a', '2026-11-08T14:30', [30, 1440])).map(hhmm)).toEqual(['14:00', '14:30']);
+    expect(new Date(alertTimes(ev('a', '2026-11-08T14:30', [1440]))[0]).getDate()).toBe(7);
+  });
+
+  it("an all-day event's: days before its first day at a time of day, on the wall clock across a clock change", () => {
+    // Google's "1 day before at 9 AM" is 900 minutes; "2 days before at 9 AM" 2340, across the change of Nov 1.
+    const [dayBefore] = alertTimes(allDay('trip', '2026-11-21', [900]));
+    expect(new Date(dayBefore)).toEqual(new Date('2026-11-20T09:00'));
+    const [acrossDst] = alertTimes(allDay('party', '2026-11-02', [2340]));
+    expect(new Date(acrossDst)).toEqual(new Date('2026-10-31T09:00'));
+    expect(new Date(alertTimes(allDay('x', '2026-11-21', [0]))[0])).toEqual(new Date('2026-11-21T00:00'));
+    expect(new Date(alertTimes(allDay('x', '2026-11-21', [1440]))[0])).toEqual(new Date('2026-11-20T00:00'));
+    // Under 0: on the day, after midnight.
+    expect(new Date(alertTimes(allDay('x', '2026-11-21', [-540]))[0])).toEqual(new Date('2026-11-21T09:00'));
+  });
+
+  it('is written down once its time passes in the window the wall looks at', () => {
+    const dentist = ev('dentist', '2026-11-08T14:30', [30, 10]);
+    const found = cameUp([dentist, ev('none', '2026-11-08T14:00', [])], at('2026-11-08T13:59'), at('2026-11-08T14:19'));
+    expect(found).toEqual([
+      { id: reminderId(dentist.key, at('2026-11-08T14:00')), eventKey: dentist.key, at: at('2026-11-08T14:00') },
+    ]);
+    expect(cameUp([dentist], at('2026-11-08T14:00'), at('2026-11-08T14:19'))).toEqual([]);
+  });
+});
+
+describe('the rows up', () => {
+  const now = at('2026-11-08T15:00');
   const dentist = ev('dentist', '2026-11-08T14:30', [30]);
 
-  it('none before the wall marks when it began showing them', () => {
-    expect(dueReminders([dentist], at('2026-11-08T14:00'), undefined, [])).toEqual([]);
+  it('show what came up and is not dismissed, whether or not the event is over', () => {
+    const r = came(dentist, at('2026-11-08T14:00'));
+    expect(rows(remindersUp([r], [dentist], at('2026-11-09T09:00')))).toEqual([['dentist', '14:00', 1]]);
+    expect(remindersUp([{ ...r, dismissedAt: 1 }], [dentist], now)).toEqual([]);
   });
 
-  it('comes up at its time and stays after the event is over, until dismissed', () => {
-    expect(dueReminders([dentist], at('2026-11-08T13:59'), SINCE, [])).toEqual([]);
-    expect(keys(dueReminders([dentist], at('2026-11-08T14:00'), SINCE, []))).toEqual([['dentist', '14:00']]);
-    expect(keys(dueReminders([dentist], at('2026-11-09T09:00'), SINCE, []))).toEqual([['dentist', '14:00']]);
-    expect(dueReminders([dentist], at('2026-11-09T09:00'), SINCE, [dismissed(dentist, at('2026-11-08T14:00'))])).toEqual([]);
+  it('show nothing for an event that is gone (deleted, its calendar hidden), or after four weeks', () => {
+    const r = came(dentist, at('2026-11-08T14:00'));
+    expect(remindersUp([r], [], now)).toEqual([]);
+    expect(remindersUp([r], [dentist], r.at + REMINDER_KEPT_MS)).toHaveLength(1);
+    expect(remindersUp([r], [dentist], r.at + REMINDER_KEPT_MS + 1)).toEqual([]);
+    expect(staleReminders([r], r.at + REMINDER_KEPT_MS + 1)).toEqual([r.id]);
+    expect(staleReminders([r], r.at + REMINDER_KEPT_MS)).toEqual([]);
   });
 
-  it('shows an event once, by its latest reminder; a later reminder comes back after a dismissal', () => {
-    const homework = ev('homework', '2026-11-10T08:00', [1440, 60]);
-    const day = at('2026-11-09T08:00');
-    expect(keys(dueReminders([homework], at('2026-11-09T12:00'), SINCE, []))).toEqual([['homework', '08:00']]);
-    const gone = [dismissed(homework, day)];
-    expect(dueReminders([homework], at('2026-11-10T06:59'), SINCE, gone)).toEqual([]);
-    expect(keys(dueReminders([homework], at('2026-11-10T07:00'), SINCE, gone))).toEqual([['homework', '07:00']]);
-  });
-
-  it('leaves out what came up before the stamp, or more than four weeks ago', () => {
-    const old = ev('old', '2026-10-31T10:00', [30]);
-    expect(dueReminders([old], at('2026-11-02T00:00'), SINCE, [])).toEqual([]);
-    const ignored = ev('ignored', '2026-11-02T10:00', [0]);
-    expect(dueReminders([ignored], at('2026-11-02T10:00') + REMINDER_KEPT_MS, SINCE, [])).toHaveLength(1);
-    expect(dueReminders([ignored], at('2026-11-02T10:00') + REMINDER_KEPT_MS + 60_000, SINCE, [])).toEqual([]);
-  });
-
-  it('stacks newest first, and skips events with no reminder', () => {
-    const evs = [
-      ev('swim', '2026-11-08T16:00', [10]),
-      dentist,
-      ev('none', '2026-11-08T15:00', []),
-      ev('a-soccer', '2026-11-08T14:30', [30]),
-    ];
-    expect(keys(dueReminders(evs, at('2026-11-08T16:00'), SINCE, []))).toEqual([
-      ['swim', '15:50'],
-      ['a-soccer', '14:00'],
-      ['dentist', '14:00'],
+  it('show a series once, by its latest reminder, and Dismiss takes all of it', () => {
+    const mon = ev('swim_1', '2026-11-02T16:00', [60], { seriesId: 'swim' });
+    const tue = ev('swim_2', '2026-11-03T16:00', [60], { seriesId: 'swim' });
+    const homework = ev('homework', '2026-11-03T08:00', [1440, 60]);
+    const up = remindersUp(
+      [
+        came(mon, at('2026-11-02T15:00')),
+        came(tue, at('2026-11-03T15:00')),
+        came(homework, at('2026-11-02T08:00')),
+        came(homework, at('2026-11-03T07:00')),
+      ],
+      [mon, tue, homework],
+      now,
+    );
+    expect(rows(up)).toEqual([
+      ['swim_2', '15:00', 2],
+      ['homework', '07:00', 2],
     ]);
+    expect(up[0].id).toBe(reminderId(tue.key, at('2026-11-03T15:00')));
   });
 
-  it('times an all-day reminder from the start of its day', () => {
-    const trip = ev('trip', '2026-11-21T00:00', [900], { allDay: true, end: new Date('2026-11-23T00:00') });
-    expect(keys(dueReminders([trip], at('2026-11-20T09:00'), SINCE, []))).toEqual([['trip', '09:00']]);
-    expect(dueReminders([trip], at('2026-11-20T08:59'), SINCE, [])).toEqual([]);
+  it('stack newest first', () => {
+    const swim = ev('swim', '2026-11-08T16:00', [10]);
+    const soccer = ev('a-soccer', '2026-11-08T14:30', [30]);
+    const up = remindersUp(
+      [came(dentist, at('2026-11-08T14:00')), came(swim, at('2026-11-08T15:50')), came(soccer, at('2026-11-08T14:00'))],
+      [dentist, swim, soccer],
+      at('2026-11-08T16:00'),
+    );
+    expect(rows(up)).toEqual([
+      ['swim', '15:50', 1],
+      ['a-soccer', '14:00', 1],
+      ['dentist', '14:00', 1],
+    ]);
   });
 });
 
-describe('dismissing', () => {
-  it('writes one document per event, up to the reminder dismissed', () => {
-    const d = { ev: ev('dentist', '2026-11-08T14:30', [30]), at: at('2026-11-08T14:00') };
-    expect(dismissalsOf([d], 5)).toEqual([
-      { id: dismissalId('fam::dentist'), eventKey: 'fam::dentist', upTo: d.at, dismissedAt: 5 },
-    ]);
-    expect(dueKey(d)).toBe(`fam::dentist@${d.at}`);
-    expect(dismissalId('fam::dentist')).not.toBe(dismissalId('fam::dentist2'));
+describe('announcing', () => {
+  const now = at('2026-11-08T15:00');
+  const row = (id: string, t: number): Up => ({ id, ev: ev(id, '2026-11-08T16:00', []), at: t, ids: [id] });
+
+  it('announces each row once, and only one that came up in the last twelve hours', () => {
+    const fresh = row('fresh', now - 60_000);
+    const old = row('old', now - ANNOUNCE_WITHIN_MS - 1);
+    expect(toAnnounce([fresh, old], new Set(), now)).toEqual([fresh]);
+    expect(toAnnounce([fresh], new Set(['fresh']), now)).toEqual([]);
   });
 
-  it('prunes dismissals older than a reminder can stay', () => {
-    const now = at('2026-12-01T12:00');
-    const e = ev('x', '2026-11-01T10:00', [0]);
-    const recent = { ...dismissed(e, now - REMINDER_KEPT_MS), id: 'recent' };
-    const old = { ...dismissed(e, now - REMINDER_KEPT_MS - 1), id: 'old' };
-    expect(staleDismissals([recent, old], now)).toEqual(['old']);
-  });
-});
-
-describe('quiet hours', () => {
-  const s = {
-    night: { enabled: true, from: '21:30', to: '06:30' },
-    sleep: { enabled: false, from: '22:30', to: '06:00' },
-  };
-  it('are the night window, and the sleep window when it is on', () => {
+  it('keeps quiet in the night window, and the sleep window when it is on', () => {
+    const s = {
+      night: { enabled: true, from: '21:30', to: '06:30' },
+      sleep: { enabled: false, from: '22:30', to: '06:00' },
+    };
     expect(quietAt(s, 21 * 60 + 29)).toBe(false);
     expect(quietAt(s, 21 * 60 + 30)).toBe(true);
     expect(quietAt(s, 4 * 60)).toBe(true);
@@ -135,9 +163,8 @@ describe('what the wall says', () => {
     expect(whenText(ev('a', '2026-11-12T08:15', []), now, '12h')).toBe('on Thursday at 8:15 AM');
     expect(whenText(ev('a', '2026-11-20T08:00', []), now, '12h')).toBe('on Nov 20 at 8 AM');
     expect(whenText(ev('a', '2026-11-02T08:00', []), now, '12h')).toBe('on Nov 2 at 8 AM');
-    const allDay = { allDay: true, end: new Date('2026-11-10T00:00') };
-    expect(whenText(ev('a', '2026-11-09T00:00', [], allDay), now, '12h')).toBe('tomorrow');
-    expect(whenText(ev('a', '2026-11-06T00:00', [], allDay), now, '12h')).toBe('today');
+    expect(whenText(allDay('a', '2026-11-09', []), now, '12h')).toBe('tomorrow');
+    expect(whenText(allDay('a', '2026-11-06', [], 4), now, '12h')).toBe('today');
   });
 
   it('says how soon a timed event starts', () => {
@@ -148,13 +175,13 @@ describe('what the wall says', () => {
     expect(soonText(ev('a', '2026-11-08T13:30', []), t)).toBe('now');
     expect(soonText(ev('a', '2026-11-08T12:00', []), t)).toBeNull();
     expect(soonText(ev('a', '2026-11-09T09:00', []), t)).toBeNull();
-    expect(soonText(ev('a', '2026-11-09T00:00', [], { allDay: true }), t)).toBeNull();
+    expect(soonText(allDay('a', '2026-11-09', []), t)).toBeNull();
   });
 
-  it('reads reminders announced together as one', () => {
-    const one = [{ ev: ev('Dentist', '2026-11-08T14:30', [30]), at: 0 }];
-    expect(speechFor(one, now, '12h')).toBe('Reminder: Dentist, today at 2:30 PM.');
-    const two = [...one, { ev: ev('Homework due', '2026-11-09T00:00', [], { allDay: true }), at: 0 }];
-    expect(speechFor(two, now, '12h')).toBe('Reminders: Dentist, today at 2:30 PM. Homework due, tomorrow.');
+  it('reads reminders announced together as one, naming at most three', () => {
+    const r = (title: string, start: string): Up => ({ id: title, ev: ev(title, start, []), at: 0, ids: [] });
+    expect(speechFor([r('Dentist', '2026-11-08T14:30')], now, '12h')).toBe('Reminder: Dentist, today at 2:30 PM.');
+    const five = ['A', 'B', 'C', 'D', 'E'].map((t) => r(t, '2026-11-08T15:00'));
+    expect(speechFor(five, now, '12h')).toBe('Reminders: A, today at 3 PM. B, today at 3 PM. C, today at 3 PM. And 2 more.');
   });
 });

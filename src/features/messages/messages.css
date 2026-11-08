@@ -53,7 +53,7 @@
 .message-layer {
   position: fixed;
   inset: 0;
-  z-index: 75;
+  z-index: var(--z-note);
   background: var(--scrim);
   display: flex;
   align-items: center;

@@ -106,6 +106,22 @@ export function useOpeningTapGuard(): {
   return { onPointerDownCapture: guard, onMouseDownCapture: guard, onClickCapture: guard };
 }
 
+/**
+ * For a wall layer that comes up by itself over the page (a note,
+ * calendar reminders), spread on its root: the rest of a double tap under
+ * way as it came up presses nothing on it, and a field it covers lets go
+ * of the keyboard. A control on it that takes it (or its row) away calls
+ * swallowRestOfTap(), or the second tap presses what comes under the finger.
+ */
+export function useLayerGuard(): ReturnType<typeof useOpeningTapGuard> {
+  const guard = useOpeningTapGuard();
+  useLayoutEffect(() => {
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && active !== document.body) active.blur();
+  }, []);
+  return guard;
+}
+
 /** The onClose of every overlay on screen, for closeOverlays(). */
 const onScreen = new Set<{ current: () => void }>();
 
@@ -179,6 +195,9 @@ export function useOverlay<T extends HTMLElement = HTMLDivElement>(
     box: isPhone ? { ref, tabIndex: -1, 'aria-modal': 'true' } : { ref },
   };
 }
+
+/** How many overlays are on screen (the update reload waits for none: app/updateGate.ts). */
+export const overlaysOnScreen = (): number => onScreen.size;
 
 /** Close every overlay on screen, as if tapped away (idle return): a PIN request among them is refused. */
 export function closeOverlays(): void {

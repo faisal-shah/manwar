@@ -1,4 +1,5 @@
 import { expect as baseExpect, test, type Page } from '@playwright/test';
+import { listenToWall } from './demo-helpers';
 import { devices } from '@playwright/test';
 import { newContext } from './phone-helpers';
 import { face, mainDoc, openWall, prayerDoc, writeFields } from './prayer-helpers';
@@ -29,18 +30,7 @@ async function postNote(household: string, text: string) {
 }
 
 /** The synthesized sounds the wall starts (core/sound.ts), counted from before the page loads. */
-async function countTones(page: Page) {
-  await page.addInitScript(() => {
-    const w = window as unknown as { __tones: number };
-    w.__tones = 0;
-    const orig = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function (this: AudioContext) {
-      w.__tones++;
-      return orig.call(this);
-    };
-  });
-  return () => page.evaluate(() => (window as unknown as { __tones: number }).__tones);
-}
+const countTones = async (page: Page) => (await listenToWall(page)).tones;
 
 test('the athan sequence comes over the family face, which is inert under it, and hands it back', async ({ page }) => {
   // Seconds before Dhuhr's one-minute countdown (12:34).

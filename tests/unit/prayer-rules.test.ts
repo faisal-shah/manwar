@@ -30,11 +30,14 @@ const NO_UI = { settings: false, viewer: false, previewing: false };
 
 describe('the resting face', () => {
   it("is the household's choice, but Family while a note or reminder waits, a timer runs, or there is no place", () => {
-    const base = { notes: 0, reminders: 0, timer: false, place: true, chosen: 'prayer' as const };
+    const base = { notes: 0, reminders: 0, timer: false, place: true, asleep: false, chosen: 'prayer' as const };
     expect(restingFace(base)).toBe('prayer');
     expect(restingFace({ ...base, chosen: 'family' })).toBe('family');
     expect(restingFace({ ...base, notes: 1 })).toBe('family');
     expect(restingFace({ ...base, reminders: 2 })).toBe('family');
+    // Asleep, a waiting note or reminder (hidden anyway) leaves the night clock.
+    expect(restingFace({ ...base, notes: 1, reminders: 2, asleep: true })).toBe('prayer');
+    expect(restingFace({ ...base, timer: true, asleep: true })).toBe('family');
     expect(restingFace({ ...base, timer: true })).toBe('family');
     expect(restingFace({ ...base, place: false })).toBe('family');
   });

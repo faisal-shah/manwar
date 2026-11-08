@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { expect as baseExpect, test, devices, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
+import { demoCalendarScript, demoTimed } from './demo-helpers';
 import { newContext, NOW, type Opened, pairPhone, wall } from './phone-helpers';
 
 /*
@@ -28,24 +29,8 @@ const LIBRARY = 'mamma@demo::library';
 const day = (page: Page, d: string) => page.locator(`.phc-day[data-day="${d}"]`);
 const calTab = (page: Page) => page.locator('.ph-nav button', { hasText: 'Calendar' });
 
-/** A demo calendar of `masters` (calendar/fake.ts) for a phone, written before the app starts and only then. */
-function demoCalendar(masters: object[]): string {
-  const json = JSON.stringify(JSON.stringify(masters));
-  return `if (!sessionStorage.getItem('demoCal')) { sessionStorage.setItem('demoCal', '1'); localStorage.setItem('manwar.demoCalendar.v1', ${json}); }`;
-}
-const timed = (id: string, title: string, day: string, startMin: number, durMin: number, extra: object = {}) => ({
-  id,
-  calendarId: 'family@demo',
-  title,
-  allDay: false,
-  day,
-  startMin,
-  durMin,
-  days: 1,
-  exdates: [],
-  overrides: {},
-  ...extra,
-});
+const demoCalendar = demoCalendarScript;
+const timed = demoTimed;
 
 function track(page: Page): string[] {
   const errors: string[] = [];

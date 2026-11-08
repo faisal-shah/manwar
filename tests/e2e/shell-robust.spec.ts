@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { listenToWall } from './demo-helpers';
 import { writeFields } from './prayer-helpers';
 
 /*
@@ -415,16 +416,7 @@ test('a Google connection that needs a reconnect shows on the wall and leads to 
 
 test('a message posted while the wall sleeps chimes only once someone wakes it', async ({ page, browser }) => {
   // Count synthesized tones (every chime starts oscillators).
-  await page.addInitScript(() => {
-    const w = window as unknown as { __tones: number };
-    w.__tones = 0;
-    const create = AudioContext.prototype.createOscillator;
-    AudioContext.prototype.createOscillator = function (this: AudioContext) {
-      w.__tones++;
-      return create.call(this);
-    };
-  });
-  const tones = () => page.evaluate(() => (window as unknown as { __tones: number }).__tones);
+  const { tones } = await listenToWall(page);
   const name = await open(page);
   await rail(page, 'Sleep').click();
   await page.getByRole('button', { name: 'Enter sleep mode now' }).click();

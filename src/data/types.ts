@@ -285,17 +285,19 @@ export interface EventMeta {
 }
 
 /**
- * Calendar reminders dismissed on a wall (`dismissedReminders`, one
- * document per event occurrence, id `dismissalId(eventKey)`): those of the
- * event that came up by `upTo` stay away; a later one shows again.
+ * A calendar reminder that came up (`reminders`, id `reminderId(eventKey,
+ * at)`): a wall writes it as the reminder's time passes, so an edit that
+ * puts a reminder's time in the past brings nothing up. Written whole by
+ * every wall that sees it come up, without `dismissedAt`, which the
+ * merge keeps.
  */
-export interface ReminderDismissal {
+export interface Reminder {
   id: string;
-  /** The event's key (calendar/types.ts eventKey). */
+  /** The occurrence's key (calendar/types.ts eventKey). */
   eventKey: string;
-  /** When the latest reminder dismissed came up. */
-  upTo: number;
-  dismissedAt: number;
+  /** When it came up. */
+  at: number;
+  dismissedAt?: number;
 }
 
 export const EVERYONE = '*';
@@ -399,6 +401,4 @@ export interface Settings {
   seededAt?: number;
   /** When the grocery suggestions' memory was started from the lists (features/lists/memory.ts). */
   groceryMemorySince?: number;
-  /** When the wall began showing calendar reminders: none that came up before shows (features/reminders). */
-  remindersSince?: number;
 }

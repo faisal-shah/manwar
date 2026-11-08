@@ -1,68 +1,111 @@
-import type { CalEvent } from '../../calendar/types';
+import { seriesOf, type CalEvent } from '../../calendar/types';
 import { inWindow } from '../../core/sleep';
-import type { ReminderDismissal, Settings } from '../../data/types';
+import type { Reminder, Settings } from '../../data/types';
 import { hash53 } from '../../lib/hash';
-import { dayLong, diffDays, formatTime, monthShort, toISODate, type TimeFormat } from '../../lib/date';
+import {
+  addDays,
+  dateAt,
+  dayLong,
+  diffDays,
+  formatTime,
+  minutesToHHMM,
+  monthShort,
+  toISODate,
+  type TimeFormat,
+} from '../../lib/date';
 
 /*
  * Calendar reminders on the wall, pure (features/reminders/state.ts applies
- * them; tests/unit/reminders.test.ts).
+ * them; tests/unit/reminders.test.ts). A reminder comes up when its time
+ * passes while a wall is watching: the wall writes it down then (`cameUp`),
+ * and the card shows what was written down (`remindersUp`). Working it out
+ * from the events alone would bring back every past reminder an edit moved
+ * (a series given a reminder, or a later time, for all its events).
  */
 
-/** A reminder up on the wall: its event, and when the event's latest reminder came up. */
-export interface Due {
-  ev: CalEvent;
-  at: number;
-}
-
-/**
- * A reminder nobody dismissed stays this long after it came up, then drops
- * off (inside the six weeks back the calendar fetches, so its event is
- * still there to show; dismissals older than this are pruned).
- */
+/** An undismissed reminder stays up this long after it came up, then drops off; older ones are pruned. */
 export const REMINDER_KEPT_MS = 28 * 86_400_000;
 
-/** The dismissal document of an event occurrence (`dismissedReminders`). */
-export const dismissalId = (eventKey: string): string => hash53(eventKey);
+/**
+ * A reminder whose time passed this recently still comes up: the calendar
+ * is fetched every few minutes, so an event added just before its reminder
+ * reaches the wall after it. One further back (an edit that moved a
+ * reminder into the past) never comes up.
+ */
+export const NOTICE_GRACE_MS = 15 * 60_000;
 
-/** One reminder of one event: a later reminder of the same event is another, announced again. */
-export const dueKey = (d: Due): string => `${d.ev.key}@${d.at}`;
+/** Only reminders that came up this recently are announced; an older one up (a tablet that was off, a new one) shows silently. */
+export const ANNOUNCE_WITHIN_MS = 12 * 3_600_000;
+
+export const reminderId = (eventKey: string, at: number): string => hash53(`${eventKey}@${at}`);
 
 /**
- * The reminders up at `now`: each event whose latest popup reminder came up
- * by `now`, no earlier than `since` (when the wall began showing them; none
- * before that is stamped) or REMINDER_KEPT_MS ago, and later than its
- * dismissal's `upTo`. The event being over does not end it. Newest first.
+ * When each of the event's reminders comes up. A timed event's: its
+ * minutes before the start. An all-day event's: on the wall clock, whole
+ * days before its first day at a time of day (900 minutes is the day
+ * before at 9 AM), so a clock change in between does not move it.
  */
-export function dueReminders(
-  events: readonly CalEvent[],
-  now: number,
-  since: number | undefined,
-  dismissed: readonly ReminderDismissal[],
-): Due[] {
-  if (since === undefined) return [];
-  const from = Math.max(since, now - REMINDER_KEPT_MS);
-  const upTo = new Map(dismissed.map((d) => [d.eventKey, d.upTo]));
-  const out: Due[] = [];
-  for (const ev of events) {
-    let at = -Infinity;
-    for (const m of ev.alerts) {
-      const t = ev.start.getTime() - m * 60_000;
-      if (t <= now && t > at) at = t;
+export function alertTimes(ev: CalEvent): number[] {
+  if (!ev.allDay) return ev.alerts.map((m) => ev.start.getTime() - m * 60_000);
+  const first = toISODate(ev.start);
+  return ev.alerts.map((m) => {
+    const days = Math.max(0, Math.ceil(m / 1440));
+    return dateAt(addDays(first, -days), minutesToHHMM(days * 1440 - m)).getTime();
+  });
+}
+
+/** The reminders of `events` whose time is in (from, to]: those that came up meanwhile, to write down. */
+export function cameUp(events: readonly CalEvent[], from: number, to: number): Reminder[] {
+  const out: Reminder[] = [];
+  for (const ev of events)
+    for (const at of alertTimes(ev)) if (at > from && at <= to) out.push({ id: reminderId(ev.key, at), eventKey: ev.key, at });
+  return out;
+}
+
+/** A row of the wall's card: an event (a series' occurrences share one row), shown by its latest reminder up. */
+export interface Up {
+  /** The latest reminder's id: announced and woken for once. */
+  id: string;
+  ev: CalEvent;
+  at: number;
+  /** Every undismissed reminder of the row, which Dismiss dismisses together. */
+  ids: string[];
+}
+
+/**
+ * The rows up at `now`: undismissed reminders no older than
+ * REMINDER_KEPT_MS whose event is on the wall (one deleted, or on a
+ * calendar hidden, shows none), one row per series or one-off event with
+ * its latest reminder. Newest first.
+ */
+export function remindersUp(reminders: readonly Reminder[], events: readonly CalEvent[], now: number): Up[] {
+  const byKey = new Map(events.map((e) => [e.key, e]));
+  const rows = new Map<string, Up>();
+  for (const r of reminders) {
+    if (r.dismissedAt !== undefined || r.at > now || r.at < now - REMINDER_KEPT_MS) continue;
+    const ev = byKey.get(r.eventKey);
+    if (!ev) continue;
+    const series = seriesOf(ev);
+    const row = rows.get(series);
+    if (!row) rows.set(series, { id: r.id, ev, at: r.at, ids: [r.id] });
+    else {
+      row.ids.push(r.id);
+      if (r.at > row.at) Object.assign(row, { id: r.id, ev, at: r.at });
     }
-    if (at >= from && at > (upTo.get(ev.key) ?? -Infinity)) out.push({ ev, at });
   }
-  return out.sort((a, b) => b.at - a.at || a.ev.start.getTime() - b.ev.start.getTime() || a.ev.title.localeCompare(b.ev.title));
+  return [...rows.values()].sort(
+    (a, b) => b.at - a.at || a.ev.start.getTime() - b.ev.start.getTime() || a.ev.title.localeCompare(b.ev.title),
+  );
 }
 
-/** The documents that dismiss `due` (each written whole: every field follows from the reminder). */
-export function dismissalsOf(due: readonly Due[], at: number): ReminderDismissal[] {
-  return due.map((d) => ({ id: dismissalId(d.ev.key), eventKey: d.ev.key, upTo: d.at, dismissedAt: at }));
+/** Reminders past REMINDER_KEPT_MS, which nothing shows any more: removed. */
+export function staleReminders(reminders: readonly Reminder[], now: number): string[] {
+  return reminders.filter((r) => r.at < now - REMINDER_KEPT_MS).map((r) => r.id);
 }
 
-/** Dismissals no reminder still up could need (older than REMINDER_KEPT_MS). */
-export function staleDismissals(dismissed: readonly ReminderDismissal[], now: number): string[] {
-  return dismissed.filter((d) => d.upTo < now - REMINDER_KEPT_MS).map((d) => d.id);
+/** The rows still to announce: not announced on this wall yet, and up for less than ANNOUNCE_WITHIN_MS. */
+export function toAnnounce(rows: readonly Up[], announced: ReadonlySet<string>, now: number): Up[] {
+  return rows.filter((r) => !announced.has(r.id) && r.at >= now - ANNOUNCE_WITHIN_MS);
 }
 
 /**
@@ -104,8 +147,13 @@ export function soonText(ev: CalEvent, now: number): string | null {
   return `in ${h} hr${min % 60 ? ` ${min % 60} min` : ''}`;
 }
 
+/** At most this many reminders are read out by name; the rest are counted. */
+const SPOKEN_MAX = 3;
+
 /** What the wall says aloud for reminders announced together: "Reminder: Dentist, today at 2:30 PM." */
-export function speechFor(due: readonly Due[], now: Date, fmt: TimeFormat): string {
-  const items = due.map((d) => `${d.ev.title}, ${whenText(d.ev, now, fmt)}.`);
-  return `${due.length === 1 ? 'Reminder' : 'Reminders'}: ${items.join(' ')}`;
+export function speechFor(rows: readonly Up[], now: Date, fmt: TimeFormat): string {
+  const items = rows.slice(0, SPOKEN_MAX).map((r) => `${r.ev.title}, ${whenText(r.ev, now, fmt)}.`);
+  const more = rows.length - SPOKEN_MAX;
+  if (more > 0) items.push(`And ${more} more.`);
+  return `${rows.length === 1 ? 'Reminder' : 'Reminders'}: ${items.join(' ')}`;
 }

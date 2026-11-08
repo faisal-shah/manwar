@@ -55,4 +55,31 @@ function tone(freqs: number[], dur: number, gap = 0.09, type: OscillatorType = '
 
 export const playCheck = () => tone([660, 990], 0.18, 0.07, 'triangle');
 export const playCelebrate = () => tone([523, 659, 784, 1047], 0.35, 0.1, 'triangle');
-export const playChime = () => whenFree('chime', () => tone([880, 660, 880, 660], 0.6, 0.35, 'sine', 0.25));
+/** Chimes this close together (a note and a reminder announced at once) sound as one. */
+const CHIME_MERGE_MS = 1000;
+let lastChime = -Infinity;
+export const playChime = () =>
+  whenFree('chime', () => {
+    if (performance.now() - lastChime < CHIME_MERGE_MS) return;
+    lastChime = performance.now();
+    tone([880, 660, 880, 660], 0.6, 0.35, 'sine', 0.25);
+  });
+
+export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
+
+/**
+ * Read `text` aloud. It queues behind what is being read, so a note and a
+ * reminder announced together are both heard; `interrupt` stops that first
+ * (a note's Play button, pressed again). While an athan sounds it waits,
+ * and the last of each `kind` waiting is read once it ends: each announcer
+ * names its own kind, so one never drops another's.
+ */
+export function speak(text: string, { kind, interrupt = false }: { kind: 'note' | 'reminder'; interrupt?: boolean }): void {
+  if (!canSpeak()) return;
+  whenFree(`speak:${kind}`, () => {
+    if (interrupt) speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.rate = 0.95;
+    speechSynthesis.speak(u);
+  });
+}

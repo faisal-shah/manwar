@@ -14,12 +14,13 @@ import { ready, unsentWrites } from '../data/store';
 import { prayerBusy } from './face';
 import { movePlace } from './migrate';
 import { googleBusy, reconnectNote, session } from '../data/session';
-import { holdSleepForTimer } from '../features/timer/state';
+import { holdSleepForTimer, timer, timerPhase } from '../features/timer/state';
 import { startPhoneTheme } from '../phone/theme';
 import { startBack } from '../ui/back';
-import { toast } from '../ui/overlays';
+import { overlaysOnScreen, toast } from '../ui/overlays';
 import { isPhone } from './layout';
 import { startIdleReturn } from './nav';
+import { updateMayApply } from './updateGate';
 
 /**
  * Background services. The wall runs its display schedule, wake lock, idle
@@ -88,7 +89,6 @@ function loadPrayer(attempt = 1): void {
     });
 }
 
-const IDLE_MS = 2 * 60_000;
 const CHECK_MS = 30 * 60_000;
 /** A reload asked for outside a new deploy (the prayer module did not load); applied as safely as an update. */
 let reloadWanted = false;
@@ -96,24 +96,20 @@ let reloadWanted = false;
 /**
  * New deploys. The service worker checks for a new version every 30 minutes;
  * once one is waiting it is applied (page reload) as soon as nothing would be
- * interrupted: never while a Google connection is under way (googleBusy),
- * right away before sign-in, otherwise after two idle minutes
- * with no sheet, dialog, popover or running timer on screen (a note on the
- * wall is no reason to wait: it shows again, not announced again), nothing on
- * the prayer face a reload would cut short (the athan sequence now or within
- * three minutes, its settings, a preview: prayer/rules.ts), and no change
- * made here still on its way to the server (a phone keeps those in memory
- * only, so a reload would lose them).
+ * interrupted (app/updateGate.ts updateMayApply).
  */
 function startUpdates(): void {
   let waiting = false;
   const safe = () =>
-    !googleBusy.peek() &&
-    (session.value.state !== 'signedIn' ||
-      (idleFor() > IDLE_MS &&
-        !document.querySelector('[role="dialog"]:not(.message-layer)') &&
-        unsentWrites.peek() === 0 &&
-        !prayerBusy.peek()));
+    updateMayApply({
+      googleBusy: googleBusy.peek(),
+      signedIn: session.peek().state === 'signedIn',
+      idleMs: idleFor(),
+      overlays: overlaysOnScreen(),
+      timerShown: !!timer.peek() && !!timerPhase.peek(),
+      unsentWrites: unsentWrites.peek(),
+      prayerBusy: prayerBusy.peek(),
+    });
   const tryApply = () => {
     if (!safe()) return;
     if (waiting) void update(true);

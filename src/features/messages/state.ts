@@ -4,7 +4,6 @@ import { data, fieldChanges, newId, patch, put } from '../../data/store';
 import type { Message } from '../../data/types';
 import { currentTime } from '../../lib/clock';
 import { openMessages } from './logic';
-import { whenFree } from '../../core/sound';
 
 export const composerOpen = signal(false);
 
@@ -30,17 +29,4 @@ export function dismissMessage(id: string): void {
 /** Put a dismissed message back (Undo): it shows again in its place by age. A message deleted meanwhile stays gone. */
 export function restoreMessage(id: string): void {
   void patch('messages', id, fieldChanges({ dismissedAt: undefined }) as Partial<Message>);
-}
-
-export const canSpeak = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
-
-/** Read `text` aloud (after an athan sounding now: core/sound.ts). */
-export function speak(text: string): void {
-  if (!canSpeak()) return;
-  whenFree('speak', () => {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
-    u.rate = 0.95;
-    speechSynthesis.speak(u);
-  });
 }

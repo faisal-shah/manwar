@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { demoTimed, seedDemoCalendar } from './demo-helpers';
 
 // Each test gets its own demo household so reruns and parallel tests start from fresh data.
 const RUN = Date.now().toString(36);
@@ -400,22 +401,10 @@ test('reads Arabic titles from their start', async ({ page }) => {
 
 test('draws an overnight event on both of its days in Month', async ({ page }) => {
   // A sparse demo calendar, so neither day folds the event into "N more".
-  const timed = (id: string, title: string, day: string, startMin: number, durMin: number) => ({
-    id,
-    calendarId: 'family@demo',
-    title,
-    allDay: false,
-    day,
-    startMin,
-    durMin,
-    days: 1,
-    exdates: [],
-    overrides: {},
-  });
-  await page.addInitScript(
-    (ms) => localStorage.setItem('manwar.demoCalendar.v1', JSON.stringify(ms)),
-    [timed('night', 'Night shift', '2026-11-10', 22 * 60, 4 * 60), timed('dentist', 'Dentist', '2026-11-11', 9 * 60, 60)],
-  );
+  await seedDemoCalendar(page, [
+    demoTimed('night', 'Night shift', '2026-11-10', 22 * 60, 4 * 60),
+    demoTimed('dentist', 'Dentist', '2026-11-11', 9 * 60, 60),
+  ]);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

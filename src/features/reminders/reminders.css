@@ -3,8 +3,7 @@
 .reminder-layer {
   position: fixed;
   inset: 0;
-  /* Over a timer's layer (70), under a note (75). */
-  z-index: 72;
+  z-index: var(--z-reminders);
   background: var(--scrim);
   display: flex;
   align-items: center;

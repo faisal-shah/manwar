@@ -1,16 +1,18 @@
 import { Bell } from 'lucide-preact';
 import { eventColors, profilesOf } from '../../calendar/engine';
+import { seriesOf } from '../../calendar/types';
 import { profileById, settings } from '../../data/store';
 import { EVERYONE } from '../../data/types';
+import { useLayerGuard } from '../../ui/overlays';
 import { Avatar, everyoneProfile } from '../../ui/profile';
-import { dueKey, soonText, whenText, type Due } from './logic';
+import { soonText, whenText, type Up } from './logic';
 import { dismissReminders, reminderNow, upReminders } from './state';
 import './reminders.css';
 
 const capitalized = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Who the event is for, as avatars: its people, the family, or nobody yet (triage). */
-function People({ due }: { due: Due }) {
+function People({ due }: { due: Up }) {
   const ids = profilesOf(due.ev);
   if (!ids) return null;
   const shown = ids.includes(EVERYONE) ? [everyoneProfile()] : ids.map((id) => profileById.value.get(id)!);
@@ -23,7 +25,7 @@ function People({ due }: { due: Due }) {
   );
 }
 
-function Row({ due }: { due: Due }) {
+function Row({ due }: { due: Up }) {
   const colors = eventColors(due.ev);
   const now = reminderNow.value;
   const soon = soonText(due.ev, now);
@@ -58,9 +60,15 @@ function Row({ due }: { due: Due }) {
 export function ReminderOverlay() {
   const due = upReminders.value;
   if (!due.length) return null;
+  return <Card due={due} />;
+}
+
+function Card({ due }: { due: Up[] }) {
+  // It comes up by itself, maybe under a tap on the wall.
+  const guard = useLayerGuard();
   const title = due.length === 1 ? 'Reminder' : `${due.length} reminders`;
   return (
-    <div class="reminder-layer" role="dialog" aria-label={title}>
+    <div {...guard} class="reminder-layer" role="dialog" aria-label={title}>
       <section class="reminder-card">
         <header class="reminder-head">
           <Bell size="3rem" strokeWidth={2.2} aria-hidden="true" />
@@ -73,7 +81,7 @@ export function ReminderOverlay() {
         </header>
         <ul class="reminder-list">
           {due.map((d) => (
-            <Row key={dueKey(d)} due={d} />
+            <Row key={seriesOf(d.ev)} due={d} />
           ))}
         </ul>
       </section>

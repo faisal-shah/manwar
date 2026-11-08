@@ -282,7 +282,9 @@ flowchart LR
   backlight is up for it, and the wall sleeps again when it ends untouched
   (a tap during it keeps the wall awake 3 minutes, as any touch does).
 - **Sounds** (`core/sound.ts`): synthesized pops and chimes, and notes and
-  calendar reminders read aloud (`speak`), go through `whenFree`: while an athan sounds
+  calendar reminders read aloud (`speak`, which queues behind what is
+  being read; each announcer names its own `kind`, and chimes within a
+  second sound as one), go through `whenFree`: while an athan sounds
   (`soundsHeld`, set by prayer/stage.ts) each kind waits, and the last of
   each plays once it ends. `tone` resumes an audio context the browser
   suspended. A note is announced (its chime, read aloud) once it is seen:
@@ -294,42 +296,40 @@ flowchart LR
   its start (`calendar/google.ts`: the event's own popup overrides, or its
   calendar's `defaultReminders` from the calendar list for a timed event;
   the API does not give a calendar's all-day defaults, so an all-day event
-  using them has none; the demo calendars have no defaults). A reminder is
-  up once the event's latest alert came up (`dueReminders`, pure in
-  `reminders/logic.ts`): one row per event, newest first, until it is
+  using them has none; the demo calendars have no defaults). An all-day
+  event's reminder falls on the wall clock (`alertTimes`: 900 minutes is
+  the day before at 9 AM, across a clock change too). A reminder comes up
+  when its time passes while a wall watches: the wall writes it down then
+  (`reminders`, one document per reminder, id `reminderId(eventKey, at)`,
+  written by every wall that sees it, a merge that keeps `dismissedAt`),
+  and the card shows what was written down (`remindersUp`). It looks at
+  the window since its own last look (`manwar.remindersChecked.v1`, moved
+  on once a fetch answered since the page opened; a new wall starts from
+  now), less `NOTICE_GRACE_MS` (15 minutes) for an event the polling
+  brings late; an edit that moves reminders into the past (a series given
+  a reminder, or a later time, for all its events; a calendar's default
+  changed) brings none of them up. The card has one row per series or
+  one-off event, by its latest reminder up; Dismiss stamps `dismissedAt` on
+  all of the row's reminders (Undo takes it off), and a row stays until
   dismissed, whether or not the event is over, for at most
-  `REMINDER_KEPT_MS` (four weeks, inside the six weeks back the engine
-  fetches). None that came up before `settings.remindersSince` shows: the
-  wall stamps it once in a household's life, after the server answered for
-  the settings, so the past events in the window never come up.
-  Dismissals are `dismissedReminders` documents, one per event occurrence
-  (`dismissalId`, a hash of the event key), written whole, with `upTo`
-  (when the dismissed reminder came up), so a later alert of the same
-  event comes up again; Undo puts back what was there, and the wall prunes
-  dismissals older than four weeks each day. The card (`ReminderOverlay`,
-  z-index 72: over the timer's layer, under a note's) covers the family
-  face, as a note does, until each is dismissed. A reminder up keeps the
-  resting face Family, and a new one brings the family face
-  (`prayer/stage.ts`). Quiet hours are the night and sleep windows
-  (`quietAt`): a reminder that comes up in them shows without a sound and
-  does not wake the screen. Outside them, a reminder not yet announced on
-  this wall ends Sleep now (`endForcedSleep`), and is announced once seen
-  (awake, the family face shown): one chime, then one utterance for all
-  announced together (`speechFor`) when sounds are on. The keys announced
-  are kept in localStorage (`manwar.remindersAnnounced.v1`), so a reload
-  does not announce them again. A phone shows none (Google Calendar
-  notifies the phones), and its wall screen guess (`wallAsleepGuess`) does
-  not know a reminder woke the wall. `tests/e2e/reminders.spec.ts` writes
-  `remindersSince` before the wall opens, so a reminder is up at once.
-- **Activity** (`core/activity.ts`): the one source of "someone is using the
-  wall" (pointer, key and input events; the on-screen keyboard sends no
-  pointer events). Idle return, relock, sleep, the update check, the
-  prayer face's resting rule and a phone's last-seen stamp read it.
-  `idleFor` is on the monotonic clock (`performance.now()`), so a wall
-  clock set back does not hold idle return or an update for that long.
-- **Shell**: `app/tabs.tsx` lists the tabs; each feature exports a `TabDef`
-  (`app/tab.ts`) from `src/features/<tab>/index.tsx` with `Body`, optional
-  top-bar `Controls`, `onAdd` (the + button) and `title`.
+  `REMINDER_KEPT_MS` (four weeks; the wall prunes older ones daily). An
+  event deleted, or on a calendar hidden, shows no row. The card
+  (`ReminderOverlay`, layer `--z-reminders`: over a running timer, under
+  Time's up and a note) covers the family face, as a note does, until each
+  is dismissed. A reminder up keeps an awake wall resting on Family, and a
+  new one brings the family face (`prayer/stage.ts`); asleep, the night
+  screen stays, and waking shows it. Quiet hours are the night and sleep
+  windows (`quietAt`): a reminder that comes up in them shows without a
+  sound and does not wake the screen. Outside them, a row not yet
+  announced on this wall wakes it once as a tap does (`holdAwake`: Sleep
+  now resumes when the wall is left alone) and is announced once seen
+  (awake, the family face shown): one chime, then the rows read together
+  (`speechFor`, three by name) when sounds are on. Only rows up for less
+  than 12 hours are announced (`toAnnounce`; an older one, on a wall that
+  was off or a new tablet, shows silently); the ids announced are kept in
+  localStorage (`manwar.remindersAnnounced.v1`, pruned by age). A phone
+  shows none (Google Calendar notifies the phones), and its wall screen
+  guess (`wallAsleepGuess`) does not know a reminder woke the wall.
 
 ## Phone companion
 
@@ -712,7 +712,9 @@ flowchart LR
   pointerdown does not let a page start sound) unlocks a blocked athan.
   The update reload waits while `prayerBusy` (`prayerBusyNow`: the
   sequence now or starting within `BUSY_AHEAD_MS`, three minutes; the
-  settings, the viewer, a preview). `?face=prayer|family` opens on a face
+  settings, the viewer, a preview; the whole rule is `updateMayApply` in
+  `app/updateGate.ts`: it counts registered overlays, not dialogs on the
+  page, so a wall layer such as a note or the reminder card holds nothing). `?face=prayer|family` opens on a face
   (tests, screenshots).
 - **Previews** (settings > Preview > Moments): `startPreview` moves the
   clock (below) until `previewEnd`: 20 minutes at most, and 30 s before the
@@ -851,6 +853,14 @@ so `1rem` = 10 design px. Use rem for every size. Tokens are CSS variables in
 - **The + button** covers the bottom-right corner. A scroller that can pass
   under it ends with `padding-bottom: var(--fab-clear)`; Month gives the
   corner day fewer lines (`useFit` in `views/Month.tsx`).
+- **Layers**: what covers what on the page is one ordered list of tokens
+  (`--z-*` in `styles/base.css`); a new layer takes a token placed against
+  all the others, never a number of its own (`tests/unit/layers.test.ts`
+  holds the order and refuses a page-level `z-index` without a token).
+  A wall layer that comes up by itself (a note, the reminder card) spreads
+  `useLayerGuard()` on its root (the rest of a tap under way presses
+  nothing on it, and a field it covers lets go of the keyboard), and a
+  control that takes it or its row away calls `swallowRestOfTap()`.
 - **Touch targets**: every control takes at least `--touch` (5.6rem). Small
   pills, segments, toggles and chips get a centered `::before` hit area from
   the shared rule at the top of `ui/ui.css`; add a class there rather than a
@@ -900,6 +910,12 @@ red l c h)) { color: <the ink>; }`: a WebView without relative colors
   things render.
 - `npm test` (unit, `TZ=America/Chicago`), `npx tsc --noEmit`,
   `npm run test:e2e` (needs the emulators), `cd functions && npm test`.
+- e2e helpers: `tests/e2e/demo-helpers.ts` seeds the demo calendar
+  (`seedDemoCalendar`, `demoTimed`, `demoAllDay`, `editDemoCalendar`),
+  captures what the wall reads aloud and plays (`listenToWall`) and reads
+  what reached the server (`serverDocs`, `untilOnServer`). The demo keeps
+  Firestore in memory, so a spec waits for the server (`untilOnServer`)
+  before a reload, or the reload loses what the page wrote.
 - Phone: `?demo=<name>&layout=phone` opens the phone layout signed in as
   the demo wall (for the phone's screens); `?demo=<name>&pair=<code>` (or
   `pair=` empty) pairs like a real phone through the Functions emulator,
@@ -916,6 +932,37 @@ transliteration "Manwar" and the meaning accompany it on the sign-in screen
 and in Settings > About (`Wordmark`, `LogoMark` in `src/ui/Logo.tsx`, Reem
 Kufi 700 with full diacritics). The PNG icons and `docs/logo.png` are
 generated from it: `node scripts/icons/render.mjs` after any brand change.
+
+## Before shipping a wall feature
+
+The bugs a feature's own happy path does not show, from the post-mortems
+of the reminder card's first bug hunt. Walk each that applies, and write
+the tests for it:
+
+- **The data changing after the fact**: an event edited with This, This
+  and following (a new series id) or All events, deleted, moved, on a
+  calendar hidden or failing, a calendar default changed, the offline
+  snapshot. A moment in time (a reminder coming up, a notification) is
+  written down when it happens, never worked out again later from data
+  an edit can change.
+- **Several devices**: two walls, a phone, an offline device's writes
+  landing late; prefer a merge of the fields a write changes over writing
+  a document whole.
+- **Time**: the night and sleep windows, Sleep now, a clock change
+  (all-day times on the wall clock), the clock set back, midnight.
+- **Everything else on the wall at once**: a note, a timer and its
+  Time's up, the athan sequence and a preview, the update reload
+  (`app/updateGate.ts`), idle return, the PIN pad, the keyboard, a double
+  tap, the layers' order, sounds and speech held by an athan.
+- **Volume**: a hundred of it (scrolling, read aloud, a list kept by
+  count rather than by age).
+- **Signals**: an effect that writes a signal reads it with `peek()` or
+  inside `untracked`, or it re-runs itself (Preact's "Cycle detected"); a
+  computed fed by a clock that builds a new array each tick runs
+  everything after it each tick, so it returns the previous one when
+  nothing changed (`upReminders`).
+- **A helper written for one caller** (speech, a dedupe list, a gate's
+  selector) taken up by another: read its assumptions before reusing it.
 
 ## Gotchas
 

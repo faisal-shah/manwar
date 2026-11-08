@@ -65,12 +65,16 @@
   --timer-track: color-mix(in srgb, var(--accent) 10%, var(--sheet));
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: var(--z-timer);
   background: var(--sheet);
   display: flex;
   align-items: center;
   justify-content: center;
   animation: fade-in 0.2s ease;
+}
+/* Time's up comes over calendar reminders, whose card a running timer stays under (the layers: styles/base.css). */
+.timer-layer[data-phase='done'] {
+  z-index: var(--z-timer-done);
 }
 .timer-close {
   position: absolute;

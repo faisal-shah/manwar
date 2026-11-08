@@ -5,7 +5,6 @@ import { scheduledSleep, sleeping, wake } from '../core/display';
 import { soundsHeld } from '../core/sound';
 import { settings as wallSettings } from '../data/store';
 import { pending } from '../features/messages/state';
-import { dueKey } from '../features/reminders/logic';
 import { upReminders } from '../features/reminders/state';
 import { timer, timerPhase } from '../features/timer/state';
 import { athanSounding, unlockAudio } from './audio';
@@ -19,6 +18,7 @@ const resting = (): Face =>
   restingFace({
     notes: pending.value.length,
     reminders: upReminders.value.length,
+    asleep: sleeping.value,
     timer: !!timer.value,
     place: !!place.value,
     chosen: wallSettings.value.restingFace,
@@ -78,18 +78,25 @@ export function startStage(): void {
   });
 
   // A note, a calendar reminder or a timer for the wall shows on the family face (after the athan sequence, if
-  // one is on); a reminder in quiet hours too, without a sound (features/reminders/state.ts).
+  // one is on); a reminder in quiet hours too, without a sound (features/reminders/state.ts). A note or reminder
+  // that comes while the wall sleeps leaves its night screen be, and shows once the wall wakes.
   let seen = new Set(pending.peek().map((m) => m.id));
   effect(() => {
     const ids = pending.value.map((m) => m.id);
-    if (ids.some((id) => !seen.has(id))) face.value = 'family';
+    if (ids.some((id) => !seen.has(id)) && !sleeping.peek()) face.value = 'family';
     seen = new Set(ids);
   });
-  let seenReminders = new Set(upReminders.peek().map(dueKey));
+  let seenReminders = new Set(upReminders.peek().map((r) => r.id));
   effect(() => {
-    const keys = upReminders.value.map(dueKey);
-    if (keys.some((k) => !seenReminders.has(k))) face.value = 'family';
-    seenReminders = new Set(keys);
+    const ids = upReminders.value.map((r) => r.id);
+    if (ids.some((id) => !seenReminders.has(id)) && !sleeping.peek()) face.value = 'family';
+    seenReminders = new Set(ids);
+  });
+  let wasAsleep = sleeping.peek();
+  effect(() => {
+    const asleep = sleeping.value;
+    if (wasAsleep && !asleep && (pending.peek().length || upReminders.peek().length)) face.value = 'family';
+    wasAsleep = asleep;
   });
   let run = timer.peek()?.run;
   effect(() => {

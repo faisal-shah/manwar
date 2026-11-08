@@ -45,6 +45,30 @@
   --fab: 7.2rem;
   --fab-clear: calc(var(--fab) + 2rem);
 
+  /*
+   * What covers what on the page, bottom to top: the one list of layers, so
+   * a new one is placed against all of them (tests/unit/layers.test.ts holds
+   * the order). A rule inside one layer stacks its own parts with small
+   * numbers (under 10); the prayer face isolates its own.
+   */
+  --z-fab: 20;
+  --z-scrim: 50;
+  --z-sheet: 51;
+  --z-popover-scrim: 55;
+  --z-popover: 56;
+  --z-modal-scrim: 60;
+  --z-modal: 61;
+  --z-effects: 70;
+  --z-timer: 70;
+  /* Calendar reminders: over a running timer, under Time's up and a note. */
+  --z-reminders: 72;
+  --z-timer-done: 74;
+  --z-note: 75;
+  --z-celebrate: 75;
+  --z-toasts: 80;
+  --z-sleep: 90;
+  --z-prayer: 100;
+
   color-scheme: light;
 }
 

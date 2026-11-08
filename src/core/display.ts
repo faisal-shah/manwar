@@ -83,6 +83,16 @@ export function wake(): void {
   wakeScreen();
 }
 
+/**
+ * Light the screen as a tap would, for WAKE_MS and as long as someone uses
+ * the wall, without ending "Sleep now", which resumes once the wall is left
+ * alone (a calendar reminder being announced).
+ */
+export function holdAwake(): void {
+  wokenUntil.value = Math.max(wokenUntil.peek(), performance.now() + WAKE_MS);
+  wakeScreen();
+}
+
 /** End "Sleep now" for a timer started meanwhile (from a phone): the wall shows it, and its hold keeps scheduled sleep off. */
 export function endForcedSleep(): void {
   if (sleepForcedUntil.peek() <= currentTime()) return;

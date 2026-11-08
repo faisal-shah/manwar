@@ -157,7 +157,7 @@
   align-items: center;
   justify-content: center;
   box-shadow: var(--shadow);
-  z-index: 20;
+  z-index: var(--z-fab);
 }
 .fab:active {
   transform: scale(0.95);
@@ -200,7 +200,7 @@
   position: fixed;
   inset: 0;
   background: #000;
-  z-index: 90;
+  z-index: var(--z-sleep);
   display: flex;
   align-items: center;
   justify-content: center;
