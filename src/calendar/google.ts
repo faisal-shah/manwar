@@ -258,6 +258,7 @@ function toCalEvent(calendarId: string, g: GEvent, role: AccessRole): CalEvent {
     // A calendar's defaults are for its timed events: its all-day defaults are not in the API, so an all-day event
     // using them has none here.
     alerts: own ?? (s.allDay ? [] : (defaultAlerts.get(calendarId) ?? [])),
+    usesDefaults: own === null && !s.allDay ? true : undefined,
     updated: changedAt(g.updated),
     timeZone: g.start.timeZone || undefined,
     endTimeZone: g.end.timeZone || undefined,
@@ -390,13 +391,15 @@ export const googleSource: CalendarSource = {
       for (const c of r.items ?? []) {
         if (typeof c?.id !== 'string') continue;
         roles.set(c.id, c.accessRole);
-        defaultAlerts.set(c.id, popups(c.defaultReminders));
+        const defaults = popups(c.defaultReminders);
+        defaultAlerts.set(c.id, defaults);
         out.push({
           id: c.id,
           name: c.summaryOverride || c.summary || c.id,
           color: c.backgroundColor || '#9AA0A6',
           accessRole: c.accessRole,
           primary: c.primary === true,
+          defaultAlerts: defaults,
         });
       }
       pageToken = r.nextPageToken;

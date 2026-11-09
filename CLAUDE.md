@@ -295,7 +295,10 @@ flowchart LR
   suspended. A note is announced (its chime, read aloud) once it is seen:
   the wall awake and on the family face (`features/messages`), so one that
   came while the wall slept waits for someone to wake it, not for an athan
-  that lit the screen for its sequence.
+  that lit the screen for its sequence. No note or reminder is announced
+  before the prayer face has settled (`prayerSettled` in app/face.ts:
+  started with its media indexes, whose recordings' lengths tell an athan
+  under way, or ten seconds without them, or the module given up).
 - **Calendar reminders** (`features/reminders`): each event carries
   `alerts`, the popup reminders Google delivers for it, in minutes before
   its start (`calendar/google.ts`: the event's own popup overrides, or its
@@ -323,14 +326,18 @@ flowchart LR
   looks again over that time. A reminder whose time is already past when
   the wall looks comes up only for an event unchanged since then
   (`CalEvent.updated`, Google's `updated`; the demo source stamps its own
-  writes): an edit that moved reminders into the past (a series given a
-  reminder or an earlier time, This and following, a calendar default)
-  brings none of them up, as Google shows none. The card has one row per
+  writes; for an event on its calendar's defaults (`usesDefaults`), also
+  since when the wall has seen those defaults as they are,
+  `manwar.reminderDefaults.v1`, `trackDefaults`, as a change there leaves
+  `updated` alone): an edit that moved reminders into the past (a series
+  given a reminder or an earlier time, This and following, a calendar's
+  new default) brings none of them up, as Google shows none. The card has one row per
   occurrence, by its latest reminder up; Dismiss stamps `dismissedAt` on
-  all of the row's reminders (Undo takes it off) and stops a reading once
-  every row it reads out is dismissed; a row stays until dismissed, whether
-  or not the event is over, for at most `REMINDER_KEPT_MS` (four weeks;
-  the wall prunes older ones daily). The card (`ReminderOverlay`, layer
+  all of the occurrence's undismissed reminders, those it no longer has
+  too (moving it back would revive them; Undo takes it off), and stops a
+  reading once every row it reads out is dismissed; a row stays until dismissed, whether
+  or not the event is over, or the clock is set back, for at most
+  `REMINDER_KEPT_MS` (four weeks; the wall prunes older ones daily). The card (`ReminderOverlay`, layer
   `--z-reminders`: over a running timer, under Time's up and a note) covers
   the family face, as a note does, until each is dismissed. A reminder up
   keeps an awake wall resting on Family, and a new one brings the family
@@ -340,7 +347,9 @@ flowchart LR
   the screen. Outside them, a row not yet announced on this wall wakes it
   once as a tap does (`holdAwake`: Sleep now resumes when the wall is left
   alone) and is announced once seen (awake, the family face shown; never
-  during the athan sequence, which would outlast the wake): one chime, then
+  during the athan sequence, which would outlast the wake, nor before the
+  prayer face has settled, `prayerSettled`, as an athan under way at a
+  reload is not known before): one chime, then
   1.7 seconds later the rows still up read together (`speechFor`, three by
   name) when sounds are on. A row counts as announced when its reading is
   queued, so a reload between the chime and then announces it again. Only
@@ -988,6 +997,10 @@ the tests for it:
   nothing changed (`upReminders`).
 - **A helper written for one caller** (speech, a dedupe list, a gate's
   selector) taken up by another: read its assumptions before reusing it.
+- **Startup**: what a rule reads may not be known yet after a load (the
+  cache before the server's answer, `whenConfirmed`; the snapshot before
+  the first fetch, `answeredAt`; an athan under way before the prayer face
+  settles, `prayerSettled`): wait for the signal that says it is.
 - **Catching up** (a device back on, back online, or hearing late): only
   what was true at the time comes up; data that changed since is not
   read back into the past (`CalEvent.updated`).

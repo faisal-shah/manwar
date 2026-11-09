@@ -180,6 +180,8 @@ describe('google calendar: reading events', () => {
       allDay: [[], undefined],
       allDayOwn: [[900], 900],
     });
+    // Only a timed event on the calendar's defaults changes with them.
+    expect(evs.filter((e) => e.usesDefaults).map((e) => e.id)).toEqual(['calendars']);
   });
 
   it('titles events without a summary', async () => {

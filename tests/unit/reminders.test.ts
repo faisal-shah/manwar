@@ -14,6 +14,7 @@ import {
   speechFor,
   staleReminders,
   toAnnounce,
+  trackDefaults,
   whenText,
   type Up,
 } from '../../src/features/reminders/logic';
@@ -82,6 +83,46 @@ describe('when a reminder comes up', () => {
   });
 });
 
+describe("a calendar's default reminders", () => {
+  const cal = (defaultAlerts: number[]) => ({
+    id: 'fam',
+    name: 'Family',
+    color: '#000',
+    accessRole: 'owner' as const,
+    primary: true,
+    defaultAlerts,
+  });
+
+  it('are seen since a wall first saw them as they are, and again since they changed', () => {
+    const first = trackDefaults({}, [cal([10])], 100);
+    expect(first).toEqual({ fam: { alerts: [10], since: 100 } });
+    expect(trackDefaults(first, [cal([10])], 200)).toEqual(first);
+    expect(trackDefaults(first, [cal([30])], 300)).toEqual({ fam: { alerts: [30], since: 300 } });
+    // A calendar from an older snapshot, its defaults unknown: as it was.
+    expect(trackDefaults(first, [{ ...cal([]), defaultAlerts: undefined }], 400)).toEqual(first);
+    // The same defaults in another order are no change.
+    const two = trackDefaults({}, [cal([30, 10])], 100);
+    expect(trackDefaults(two, [cal([10, 30])], 200)).toEqual({ fam: { alerts: [10, 30], since: 100 } });
+    // Seen with a clock set ahead, then set right: their time comes back with it.
+    expect(trackDefaults({ fam: { alerts: [10], since: 5000 } }, [cal([10])], 300)).toEqual({
+      fam: { alerts: [10], since: 300 },
+    });
+  });
+
+  it("count as a change to the events on them: a new default's past reminders never come up", () => {
+    const dentist = ev('dentist', '2026-11-08T10:30', [30], { usesDefaults: true });
+    const window = [at('2026-11-08T09:50'), at('2026-11-08T10:15')] as const;
+    // The default was 30 minutes since long ago: its 10:00 reminder, heard of late, comes up.
+    expect(cameUp([dentist], ...window, { fam: { alerts: [30], since: 0 } })).toHaveLength(1);
+    // The default became 30 minutes at 10:12: Google never showed a 10:00 reminder.
+    expect(cameUp([dentist], ...window, { fam: { alerts: [30], since: at('2026-11-08T10:12') } })).toEqual([]);
+    // Never seen: counted as changed now.
+    expect(cameUp([dentist], ...window, {})).toEqual([]);
+    // The event's own reminder is not the calendar's.
+    expect(cameUp([{ ...dentist, usesDefaults: undefined }], ...window, {})).toHaveLength(1);
+  });
+});
+
 describe('the rows up', () => {
   const now = at('2026-11-08T15:00');
   const dentist = ev('dentist', '2026-11-08T14:30', [30]);
@@ -90,6 +131,25 @@ describe('the rows up', () => {
     const r = came(dentist, at('2026-11-08T14:00'));
     expect(rows(remindersUp([r], [dentist], at('2026-11-09T09:00')))).toEqual([['dentist', '14:00', 1]]);
     expect(remindersUp([{ ...r, dismissedAt: 1 }], [dentist], now)).toEqual([]);
+  });
+
+  it("dismiss with the row the occurrence's reminders it no longer has, which moving it back would revive", () => {
+    // Up at 10:00 for 10:30; the event moved to 11:00 (that row went), then its 10:30 reminder came up.
+    const old = came(dentist, at('2026-11-08T14:00'));
+    const moved = { ...dentist, start: new Date('2026-11-08T15:00'), end: new Date('2026-11-08T16:00') };
+    const later = came(moved, at('2026-11-08T14:30'));
+    const [row] = remindersUp([old, later], [moved], now);
+    expect(row.id).toBe(later.id);
+    expect(row.ids.sort()).toEqual([old.id, later.id].sort());
+  });
+
+  it("stay up when the clock is set back, and show none another wall's clock wrote ahead of time", () => {
+    const r = came(dentist, at('2026-11-08T14:00'));
+    // This wall's clock showed 14:05, then was set back to 13:00.
+    expect(remindersUp([r], [dentist], at('2026-11-08T13:00'), at('2026-11-08T14:05'))).toHaveLength(1);
+    // A wall whose clock runs an hour ahead wrote it at 13:00 here: not yet; a few minutes ahead, it shows.
+    expect(remindersUp([r], [dentist], at('2026-11-08T13:00'))).toEqual([]);
+    expect(remindersUp([r], [dentist], at('2026-11-08T13:56'))).toHaveLength(1);
   });
 
   it('show nothing for an event that is gone (deleted, its calendar hidden), or after four weeks', () => {

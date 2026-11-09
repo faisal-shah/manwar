@@ -10,6 +10,8 @@ export interface CalendarInfo {
   color: string;
   accessRole: AccessRole;
   primary: boolean;
+  /** Its default popup reminders (minutes before), for its timed events that use them; unknown in an older snapshot. */
+  defaultAlerts?: number[];
 }
 
 /**
@@ -55,6 +57,8 @@ export interface CalEvent {
    * The wall shows them (features/reminders).
    */
   alerts: number[];
+  /** `alerts` are its calendar's defaults: they change when the calendar's do, which `updated` does not show. */
+  usesDefaults?: true;
   /**
    * When the event last changed (Google's `updated`, ms), when known: a
    * reminder whose time passed before then never comes up late

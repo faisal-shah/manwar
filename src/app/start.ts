@@ -11,7 +11,7 @@ import { seedIfEmpty } from '../data/seed';
 import { keepGroceryMemory } from '../features/lists/memory';
 import { startReminders } from '../features/reminders/state';
 import { ready, unsentWrites } from '../data/store';
-import { prayerBusy } from './face';
+import { prayerBusy, prayerSettled } from './face';
 import { movePlace } from './migrate';
 import { googleBusy, reconnectNote, session } from '../data/session';
 import { holdSleepForTimer, timer, timerPhase } from '../features/timer/state';
@@ -85,7 +85,11 @@ function loadPrayer(attempt = 1): void {
     .catch((e: unknown) => {
       console.warn(`prayer clock did not load (try ${attempt} of ${PRAYER_TRIES})`, e);
       if (attempt < PRAYER_TRIES) setTimeout(() => loadPrayer(attempt + 1), PRAYER_RETRY_MS * 4 ** (attempt - 1));
-      else reloadWanted = true;
+      else {
+        reloadWanted = true;
+        // Without the prayer face nothing holds the wall's announcements back.
+        prayerSettled.value = true;
+      }
     });
 }
 

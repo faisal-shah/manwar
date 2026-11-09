@@ -21,6 +21,14 @@ export const prayerBusy = signal(false);
 /** What is on screen. */
 export const shownFace = computed<Face>(() => (prayerSequence.value ? 'prayer' : face.value));
 
+/**
+ * The prayer face has started on the wall (its rules hold the screen and
+ * the sounds from then on), or its module could not load: until then the
+ * wall announces nothing, since an athan under way at a reload would not
+ * be known yet.
+ */
+export const prayerSettled = signal(false);
+
 /** The prayer face's layer once its module has loaded on the wall; null before, and on a phone. */
 export const prayerLayer = signal<FunctionComponent | null>(null);
 

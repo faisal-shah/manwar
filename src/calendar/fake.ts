@@ -58,9 +58,9 @@ function reach(calendarId?: string): void {
 const HOLIDAYS = 'en.usa#holiday@group.v.calendar.google.com';
 
 const DEMO_CALENDARS: CalendarInfo[] = [
-  { id: 'family@demo', name: 'Family', color: '#2D7F86', accessRole: 'owner', primary: true },
-  { id: 'mamma@demo', name: "Mamma's calendar", color: '#C7A9D4', accessRole: 'reader', primary: false },
-  { id: HOLIDAYS, name: 'Holidays in United States', color: '#408157', accessRole: 'reader', primary: false },
+  { id: 'family@demo', name: 'Family', color: '#2D7F86', accessRole: 'owner', primary: true, defaultAlerts: [] },
+  { id: 'mamma@demo', name: "Mamma's calendar", color: '#C7A9D4', accessRole: 'reader', primary: false, defaultAlerts: [] },
+  { id: HOLIDAYS, name: 'Holidays in United States', color: '#408157', accessRole: 'reader', primary: false, defaultAlerts: [] },
 ];
 
 const WEEKDAYS: Weekday[] = [1, 2, 3, 4, 5];

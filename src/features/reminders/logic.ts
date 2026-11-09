@@ -1,4 +1,4 @@
-import type { CalEvent } from '../../calendar/types';
+import type { CalendarInfo, CalEvent } from '../../calendar/types';
 import { inWindow } from '../../core/sleep';
 import type { Reminder, Settings } from '../../data/types';
 import { hash53 } from '../../lib/hash';
@@ -36,6 +36,9 @@ export const REMINDER_KEPT_MS = 28 * 86_400_000;
  */
 export const NOTICE_GRACE_MS = 15 * 60_000;
 
+/** Another wall's clock may run this far ahead of this one's: a reminder it wrote that early still shows. */
+export const CLOCK_SKEW_MS = 5 * 60_000;
+
 /** Only reminders that came up this recently are announced; an older one up (a tablet that was off, a new one) shows silently. */
 export const ANNOUNCE_WITHIN_MS = 12 * 3_600_000;
 
@@ -56,16 +59,50 @@ export function alertTimes(ev: CalEvent): number[] {
   });
 }
 
+/** Each calendar's default reminders as a wall last saw them, and since when (its own clock). */
+export type DefaultsSeen = Record<string, { alerts: number[]; since: number }>;
+
+/**
+ * `seen` brought up to `calendars` (as a fetch brought them) at `now`: a
+ * calendar whose defaults differ from what was seen, or that was not seen
+ * before, has them since now.
+ */
+export function trackDefaults(seen: Readonly<DefaultsSeen>, calendars: readonly CalendarInfo[], now: number): DefaultsSeen {
+  const next: DefaultsSeen = { ...seen };
+  for (const c of calendars) {
+    if (!c.defaultAlerts) continue;
+    const alerts = [...c.defaultAlerts].sort((a, b) => a - b);
+    const was = seen[c.id];
+    const same = was && was.alerts.length === alerts.length && was.alerts.every((m, i) => m === alerts[i]);
+    // Unchanged, they keep their time, brought back with a clock set back (one ahead would hold them off).
+    next[c.id] = same ? { alerts, since: Math.min(was.since, now) } : { alerts, since: now };
+  }
+  return next;
+}
+
+/**
+ * When the event's reminders last changed: its own last change, and for one
+ * on its calendar's defaults, the defaults' (a change there does not touch
+ * the event's `updated`; defaults never seen count as changed just now).
+ */
+export function remindersChangedAt(ev: CalEvent, defaults: Readonly<DefaultsSeen>, now: number): number {
+  const own = ev.updated ?? 0;
+  return ev.usesDefaults ? Math.max(own, defaults[ev.calendarId]?.since ?? now) : own;
+}
+
 /**
  * The reminders of `events` that came up in (from, to], to write down: each
- * whose time is in it, of an event that has not changed since that time
- * (an edit that moved a reminder into the past brings it up nowhere).
+ * whose time is in it, of an event whose reminders have not changed since
+ * that time (an edit, or a calendar's new defaults, that moved a reminder
+ * into the past brings it up nowhere).
  */
-export function cameUp(events: readonly CalEvent[], from: number, to: number): Reminder[] {
+export function cameUp(events: readonly CalEvent[], from: number, to: number, defaults: Readonly<DefaultsSeen> = {}): Reminder[] {
   const out: Reminder[] = [];
-  for (const ev of events)
+  for (const ev of events) {
+    const changed = remindersChangedAt(ev, defaults, to);
     for (const at of alertTimes(ev))
-      if (at > from && at <= to && (ev.updated ?? 0) <= at) out.push({ id: reminderId(ev.key, at), eventKey: ev.key, at });
+      if (at > from && at <= to && changed <= at) out.push({ id: reminderId(ev.key, at), eventKey: ev.key, at });
+  }
   return out;
 }
 
@@ -75,7 +112,11 @@ export interface Up {
   id: string;
   ev: CalEvent;
   at: number;
-  /** Every undismissed reminder of the row, which Dismiss dismisses together. */
+  /**
+   * Every undismissed reminder of the occurrence, which Dismiss dismisses
+   * together: those it no longer has too, which moving it back would bring
+   * back otherwise.
+   */
   ids: string[];
 }
 
@@ -87,22 +128,26 @@ export interface Up {
  * overruled by the events as they are), one row per occurrence with its
  * latest reminder. Newest first.
  */
-export function remindersUp(reminders: readonly Reminder[], events: readonly CalEvent[], now: number): Up[] {
+export function remindersUp(reminders: readonly Reminder[], events: readonly CalEvent[], now: number, latest = now): Up[] {
   const byKey = new Map(events.map((e) => [e.key, e]));
-  const times = new Map<string, number[]>();
-  const rows = new Map<string, Up>();
+  // Undismissed and recent, by occurrence: up to the latest time this wall's clock showed (one set back leaves
+  // them up), and no further (a wall whose clock runs ahead wrote reminders still to come).
+  const open = new Map<string, Reminder[]>();
   for (const r of reminders) {
-    if (r.dismissedAt !== undefined || r.at > now || r.at < now - REMINDER_KEPT_MS) continue;
-    const ev = byKey.get(r.eventKey);
-    if (!ev) continue;
-    if (!times.has(ev.key)) times.set(ev.key, alertTimes(ev));
-    if (!times.get(ev.key)!.includes(r.at)) continue;
-    const row = rows.get(ev.key);
-    if (!row) rows.set(ev.key, { id: r.id, ev, at: r.at, ids: [r.id] });
-    else {
-      row.ids.push(r.id);
-      if (r.at > row.at) Object.assign(row, { id: r.id, at: r.at });
-    }
+    if (r.dismissedAt !== undefined || r.at < now - REMINDER_KEPT_MS || r.at > latest + CLOCK_SKEW_MS) continue;
+    if (!byKey.has(r.eventKey)) continue;
+    const list = open.get(r.eventKey);
+    if (list) list.push(r);
+    else open.set(r.eventKey, [r]);
+  }
+  const rows = new Map<string, Up>();
+  for (const [key, list] of open) {
+    const ev = byKey.get(key)!;
+    const times = alertTimes(ev);
+    const shown = list.filter((r) => times.includes(r.at));
+    if (!shown.length) continue;
+    const latest = shown.reduce((a, b) => (b.at > a.at ? b : a));
+    rows.set(key, { id: latest.id, ev, at: latest.at, ids: list.map((r) => r.id) });
   }
   return [...rows.values()].sort(
     (a, b) => b.at - a.at || a.ev.start.getTime() - b.ev.start.getTime() || a.ev.title.localeCompare(b.ev.title),

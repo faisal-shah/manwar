@@ -1,6 +1,6 @@
 import { computed, effect, untracked } from '@preact/signals';
-import { face, prayerSequence, shownFace } from '../../app/face';
-import { answeredAt, events } from '../../calendar/engine';
+import { face, prayerSequence, prayerSettled, shownFace } from '../../app/face';
+import { answeredAt, calendars, events } from '../../calendar/engine';
 import { holdAwake, sleeping } from '../../core/display';
 import { canSpeak, playChime, speak, stopSpeaking } from '../../core/sound';
 import { batch, data, fieldChanges, householdId, settings, whenConfirmed } from '../../data/store';
@@ -12,6 +12,8 @@ import { plural } from '../../lib/text';
 import { notSaved, swallowRestOfTap, toast } from '../../ui/overlays';
 import {
   cameUp,
+  trackDefaults,
+  type DefaultsSeen,
   NOTICE_GRACE_MS,
   quietAt,
   REMINDER_KEPT_MS,
@@ -33,8 +35,10 @@ let lastRows: Up[] = [];
  * remindersUp). The same list while nothing in it changed, so what follows
  * it does not run again each minute.
  */
+let latestNow = 0;
 export const upReminders = computed(() => {
-  const rows = remindersUp(data.reminders.value, events.value, reminderNow.value);
+  latestNow = Math.max(latestNow, reminderNow.value);
+  const rows = remindersUp(data.reminders.value, events.value, reminderNow.value, latestNow);
   if (!sameRows(rows, lastRows)) lastRows = rows;
   return lastRows;
 });
@@ -84,6 +88,26 @@ const lookedTo = stored<Looked | null>(
   null,
   (v): v is Looked | null =>
     v === null || (typeof v === 'object' && typeof (v as Looked).hid === 'string' && Number.isFinite((v as Looked).at)),
+);
+
+/**
+ * Each calendar's default reminders as this wall last saw them, and since
+ * when, per household (logic.ts trackDefaults): a change there moves the
+ * reminders of every event on them, which their `updated` does not show.
+ */
+const defaultsSeen = stored<{ hid: string; calendars: DefaultsSeen } | null>(
+  'manwar.reminderDefaults.v1',
+  null,
+  (v): v is { hid: string; calendars: DefaultsSeen } | null =>
+    v === null ||
+    (typeof v === 'object' &&
+      typeof (v as { hid?: unknown }).hid === 'string' &&
+      typeof (v as { calendars?: unknown }).calendars === 'object' &&
+      (v as { calendars: unknown }).calendars !== null &&
+      !Array.isArray((v as { calendars: unknown }).calendars) &&
+      Object.values((v as { calendars: object }).calendars).every(
+        (c) => Array.isArray(c?.alerts) && c.alerts.every(Number.isFinite) && Number.isFinite(c?.since),
+      )),
 );
 
 interface Heard {
@@ -139,16 +163,21 @@ export function startReminders(): void {
 function noticeReminders(hid: string): () => void {
   const last = lookedTo.peek();
   let mark = last && last.hid === hid ? last.at : currentTime();
+  const seen = defaultsSeen.peek();
+  let defaults: DefaultsSeen = seen && seen.hid === hid ? seen.calendars : {};
   return effect(() => {
     const now = reminderNow.value;
     const evs = events.value;
+    const cals = calendars.value;
     const fetched = answeredAt.value;
     untracked(() => {
       if (fetched === null) return;
+      defaults = trackDefaults(defaults, cals, currentTime());
+      defaultsSeen.value = { hid, calendars: defaults };
       mark = Math.min(mark, now);
       const from = Math.max(mark - NOTICE_GRACE_MS, now - REMINDER_KEPT_MS);
       const have = new Set(data.reminders.value.map((r) => r.id));
-      const fresh = cameUp(evs, from, now).filter((r) => !have.has(r.id));
+      const fresh = cameUp(evs, from, now, defaults).filter((r) => !have.has(r.id));
       if (fresh.length) {
         const b = batch();
         fresh.forEach((r) => b.upsert('reminders', r.id, r));
@@ -177,10 +206,11 @@ function announceReminders(): () => void {
     const rows = upReminders.value;
     const quiet = quietNow.value;
     const sequence = prayerSequence.value;
+    const settled = prayerSettled.value;
     void sleeping.value;
     void shownFace.value;
     untracked(() => {
-      if (quiet || sequence) return;
+      if (quiet || sequence || !settled) return;
       const now = reminderNow.value;
       const heard = new Set([...announced.value.map((h) => h.id), ...chimed]);
       const due = toAnnounce(rows, heard, now);

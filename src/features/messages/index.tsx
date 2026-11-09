@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import { Play, StickyNote } from 'lucide-preact';
-import { shownFace } from '../../app/face';
+import { prayerSettled, shownFace } from '../../app/face';
 import { sleeping } from '../../core/display';
 import { canSpeak, playChime, speak, stopSpeaking } from '../../core/sound';
 import { asParent } from '../../core/lock';
@@ -110,8 +110,9 @@ const ANNOUNCED_KEPT = 50;
 function Note({ m, more }: { m: Message; more: number }) {
   const author = m.from ? profileById.value.get(m.from) : undefined;
   // A message is announced once it is seen: one that arrives while the wall sleeps, or under the prayer face
-  // (the athan sequence, which also wakes a sleeping wall for a while), waits silent until the family face shows it.
-  const seen = !sleeping.value && shownFace.value === 'family';
+  // (the athan sequence, which also wakes a sleeping wall for a while), waits silent until the family face shows it,
+  // and none before the prayer face has started (an athan under way at a reload is not known before then).
+  const seen = !sleeping.value && shownFace.value === 'family' && prayerSettled.value;
   useEffect(() => {
     if (!seen || announced.peek().includes(m.id)) return;
     announced.value = [...announced.peek(), m.id].slice(-ANNOUNCED_KEPT);
