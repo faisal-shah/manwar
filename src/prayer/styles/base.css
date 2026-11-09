@@ -293,34 +293,57 @@
 
 /* --- Chrome: gear, sound badge, preview banner ----------------------------- */
 
-.prayer-face .gear {
+.prayer-face .gear,
+.prayer-face .face-switch {
   position: absolute;
   z-index: 50;
-  left: 2.4rem;
-  top: 50%;
-  width: 4.4rem;
-  height: 4.4rem;
+  left: 1.8rem;
+  width: 5.6rem;
+  height: 5.6rem;
   border: 0;
   border-radius: 50%;
-  background: transparent;
-  color: #fff;
-  opacity: 0.32;
-  padding: 0.8rem;
+  padding: 1.5rem;
   cursor: pointer;
+  /*
+   * A disc of the face's navy behind a white icon, so they show over any
+   * background: the disc on a light photo or theme, the icon on a dark one,
+   * and the rim and shadow keep its edge on either.
+   */
+  background: color-mix(in srgb, var(--navy) 72%, transparent);
+  -webkit-backdrop-filter: blur(0.6rem);
+  backdrop-filter: blur(0.6rem);
+  box-shadow:
+    inset 0 0 0 0.1rem rgba(255, 255, 255, 0.22),
+    0 0.2rem 1rem rgba(0, 0, 0, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+  opacity: 0.8;
   transition: opacity 0.3s;
 }
 
-.prayer-face .theme-classic .gear,
-.prayer-face .theme-kids .gear {
-  color: #3b352c;
+.prayer-face .gear {
+  top: 50%;
+}
+
+/* Back to the family face: under the gear. */
+.prayer-face .face-switch {
+  top: calc(50% + 6.8rem);
+}
+
+/* The night clock lights the room as little as it can. */
+.prayer-face .theme-night .gear,
+.prayer-face .theme-night .face-switch {
+  opacity: 0.45;
 }
 
 .prayer-face .gear:hover,
-.prayer-face .gear:focus-visible {
-  opacity: 0.8;
+.prayer-face .gear:focus-visible,
+.prayer-face .face-switch:hover,
+.prayer-face .face-switch:focus-visible {
+  opacity: 1;
 }
 
-.prayer-face .gear svg {
+.prayer-face .gear svg,
+.prayer-face .face-switch svg {
   width: 100%;
   height: 100%;
 }
@@ -486,37 +509,4 @@
 .prayer-face .ph-object {
   object-fit: contain;
   filter: drop-shadow(0 2.4rem 4rem rgba(0, 0, 0, 0.55));
-}
-
-/* Back to the family face: under the gear (centred on it), a little easier to find, a full touch target. */
-.prayer-face .face-switch {
-  position: absolute;
-  z-index: 50;
-  left: 1.8rem;
-  top: calc(50% + 5.6rem);
-  width: 5.6rem;
-  height: 5.6rem;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: #fff;
-  opacity: 0.45;
-  padding: 1.4rem;
-  cursor: pointer;
-  transition: opacity 0.3s;
-}
-
-.prayer-face .theme-classic .face-switch,
-.prayer-face .theme-kids .face-switch {
-  color: #3b352c;
-}
-
-.prayer-face .face-switch:hover,
-.prayer-face .face-switch:focus-visible {
-  opacity: 0.85;
-}
-
-.prayer-face .face-switch svg {
-  width: 100%;
-  height: 100%;
 }
