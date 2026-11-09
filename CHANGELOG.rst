@@ -2,6 +2,47 @@
 Changelog
 =========
 
+0.3.5 (2026-11-08)
+==================
+
+Added
+-----
+
+- Calendar reminders on the wall. When an event's reminder comes up, the
+  wall switches to the family face, chimes, reads the reminder aloud and
+  keeps it on screen until someone dismisses it, even after the event is
+  over. Reminders stack, newest first, each with its own Dismiss, plus Dismiss all, and Undo brings a dismissed one back.
+  The athan sequence still takes over and hands the wall back with the
+  reminders in place, and a timer's Time's up comes over them.
+- At night (in the night and sleep windows) a reminder appears without
+  a sound and does not wake the screen; it is announced when those
+  windows end. By day a reminder wakes a wall put to sleep, which goes
+  back to sleep a few minutes later if nobody touches it.
+- The wall shows the popup reminders Google sends: the event's own, or
+  its calendar's default for a timed event. An all-day event shows only
+  the reminders set on it.
+
+Changed
+-------
+
+- The prayer clock's settings and family calendar buttons sit on small
+  navy discs, so they show over light photos and themes as well as dark
+  ones.
+
+Fixed
+-----
+
+- A double tap on a note's OK! dismisses that note only and presses
+  nothing under it, and a note no longer leaves a field under it holding
+  the keyboard.
+- A note that arrives while the wall sleeps leaves the prayer clock's
+  night screen in place until someone wakes the wall.
+- A note read aloud is no longer cut off by another announcement, and
+  two chimes at once sound as one. Dismissing a note stops its reading.
+- Resting on the prayer clock, a double tap on Enter sleep mode now
+  leaves the wall asleep, and a double tap that wakes it presses
+  nothing on the screen it wakes to.
+
 0.3.4 (2026-11-06)
 ==================
 
