@@ -2,6 +2,22 @@
 Changelog
 =========
 
+0.3.8 (2026-12-11)
+==================
+
+Fixed
+-----
+
+- The wall no longer keeps the tablet's processor busy. The prayer
+  face's slow decorations (the night sky's stars, the calligraphy's
+  sheen, photo pans, rays, the kids theme's scenery, the athan's motes
+  and zoom) move on twice a second instead of at the display's rate: on
+  the family tablet the night clock took Cromite from about 280% CPU to
+  about 30%, and taps get a free processor. Calm motion still stops them.
+- A running timer's pie moves once a second with the countdown instead
+  of being redrawn every frame.
+- Tasks and Home open without laying the page out an extra time.
+
 0.3.7 (2026-12-11)
 ==================
 

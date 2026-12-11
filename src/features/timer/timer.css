@@ -105,9 +105,9 @@
   flex: none;
   border-radius: 50%;
   background: conic-gradient(var(--pie) calc(var(--left) * 360deg), var(--timer-track) 0);
-  transition:
-    --left 1s linear,
-    --pie 1.2s ease;
+  /* The pie moves once a second with the readout: a transition on --left repaints the whole
+     circle on the main thread every frame for as long as a timer runs. */
+  transition: --pie 1.2s ease;
   display: flex;
   align-items: center;
   justify-content: center;

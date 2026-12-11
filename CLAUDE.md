@@ -876,6 +876,19 @@ so `1rem` = 10 design px. Use rem for every size. Tokens are CSS variables in
 `.tint-solid` or `color-mix` against `--tint-base`, so dark mode works. Display text uses the serif
 (`--font-display`, Newsreader), UI text the sans (Figtree).
 
+- **Motion on the wall** (`core/ambient.ts`): on the wall's tablet (Mali-T830)
+  any change on screen costs a full-screen composite, so motion that runs
+  at the display's rate costs one to two cores however small it is (the
+  night clock's twinkle and sheen kept Cromite near 280% CPU). The wall
+  holds every animation or transition that loops forever or takes 10 s or
+  more for one pass, and moves it on every 500 ms (`stepAmbientMotion`);
+  one stepped to its end is finished. Quicker ones play as the browser
+  plays them, so nothing quick may run without end or restart itself every
+  second: the timer pie moves once a second with no transition on `--left`
+  (a transition on a registered property repaints on the main thread every
+  frame). Calm motion (prayer settings) stops the decorations outright.
+  Measure on the tablet: `top` over adb for Cromite's processes, and
+  `document.getAnimations()` over its DevTools socket.
 - **On-screen keyboard** (`core/viewport.ts`): the viewport meta asks for
   `interactive-widget=resizes-content`, so Chrome shrinks the layout
   viewport to the space above the keyboard, as Fully Kiosk's WebView does

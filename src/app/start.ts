@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import { registerSW } from 'virtual:pwa-register';
 import { startCalendarSync } from '../calendar/engine';
+import { stepAmbientMotion } from '../core/ambient';
 import { followDisplayCommands, startDisplay } from '../core/display';
 import { holdWakeLock } from '../core/kiosk';
 import { idleFor, trackActivity } from '../core/activity';
@@ -23,7 +24,8 @@ import { startIdleReturn } from './nav';
 import { updateMayApply } from './updateGate';
 
 /**
- * Background services. The wall runs its display schedule, wake lock, idle
+ * Background services. The wall steps its looping animations
+ * (core/ambient.ts) and runs its display schedule, wake lock, idle
  * return, the weather, the first-run seed, calendar reminders and the
  * prayer clock; a phone only follows the household (the wall seeds it) and
  * the phone's own light or dark setting.
@@ -35,6 +37,7 @@ export function startApp(): void {
     startBack();
     keepFieldAboveKeyboard();
   } else {
+    stepAmbientMotion();
     keepScaleWithKeyboard();
     startDisplay();
     startRelock();

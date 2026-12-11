@@ -32,13 +32,17 @@ export function DayView() {
  * Columns that scroll sideways snap, and the browser re-snaps to the column
  * it showed when another is put in front of it: an Up for Grabs column that
  * appears (a new chore, a claim undone, a new day) would open off the left
- * edge. A row scrolled to its start stays at its start.
+ * edge. A row scrolled to its start stays at its start. A new row is at its
+ * start already: writing its scroll position would only force a layout of
+ * the tab as it opens.
  */
 export function useStartInView(first: string | undefined) {
   const ref = useRef<HTMLDivElement>(null);
   const atStart = useRef(true);
+  const opened = useRef(false);
   useLayoutEffect(() => {
-    if (ref.current && atStart.current) ref.current.scrollLeft = 0;
+    if (opened.current && ref.current && atStart.current) ref.current.scrollLeft = 0;
+    opened.current = true;
   }, [first]);
   const onScroll = (e: Event) => {
     atStart.current = (e.currentTarget as HTMLElement).scrollLeft < 1;
