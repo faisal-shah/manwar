@@ -39,8 +39,9 @@ export default defineConfig({
         name: APP_TITLE,
         short_name: NAME_AR,
         description: 'Family wall calendar, tasks, rewards, lists and meals',
-        // The wall runs in Fully Kiosk (which ignores the manifest); an installed phone is a portrait app.
-        display: 'standalone',
+        // The installed wall covers the whole screen, Android's status and navigation bars included.
+        // The manifest is one for every device, so an installed phone opens full screen too.
+        display: 'fullscreen',
         background_color: '#dce8f3',
         theme_color: '#dce8f3',
         start_url: '/',

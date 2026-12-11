@@ -2,6 +2,17 @@
 Changelog
 =========
 
+0.3.6 (2026-12-11)
+==================
+
+Changed
+-------
+
+- The installed app opens full screen, without Android's status and
+  navigation bars, on the wall and on phones. A home-screen icon
+  installed before this version keeps the bars: remove it and install
+  the app again.
+
 0.3.5 (2026-11-08)
 ==================
 
