@@ -3,7 +3,7 @@ import { addDays, dateAt, diffDays, minutesOfDay, minutesToHHMM, toISODate } fro
 import { occursOn, shiftRepeat } from '../lib/repeat';
 import { currentTime } from '../lib/clock';
 import { toRRule } from './rrule';
-import { eventKey, type CalEvent, type CalendarInfo, type CalendarSource, type EventDraft } from './types';
+import { eventKey, type CalEvent, type CalendarChanges, type CalendarInfo, type CalendarSource, type EventDraft } from './types';
 
 /**
  * In-browser stand-in for Google Calendar (demo mode and tests). Series are
@@ -220,6 +220,36 @@ function fromDraft(id: string, calendarId: string, d: EventDraft): Master {
   };
 }
 
+/** The masters of each calendar the demo source last reported (by id, as JSON): listChanges answers with what differs. */
+const reported = new Map<string, Map<string, string>>();
+const mastersOf = (calendarId: string) =>
+  new Map(
+    load()
+      .filter((m) => m.calendarId === calendarId)
+      .map((m) => [m.id, JSON.stringify(m)]),
+  );
+
+/** The occurrences of a calendar's masters overlapping [timeMin, timeMax). */
+function windowEvents(calendarId: string, timeMin: Date, timeMax: Date): CalEvent[] {
+  const from = toISODate(timeMin);
+  const to = toISODate(timeMax);
+  const out: CalEvent[] = [];
+  for (const ms of load()) {
+    if (ms.calendarId !== calendarId) continue;
+    if (!ms.repeat) {
+      const ev = occurrence(ms, ms.day, false);
+      if (ev.end > timeMin && ev.start < timeMax) out.push(ev);
+      continue;
+    }
+    for (let d = from > ms.day ? addDays(from, -7) : ms.day; d <= to; d = addDays(d, 1)) {
+      if (!occursOn(ms.repeat, ms.day, d) || ms.exdates.includes(d)) continue;
+      const ev = occurrence(ms, d, true);
+      if (ev.end > timeMin && ev.start < timeMax) out.push(ev);
+    }
+  }
+  return out.sort((a, b) => a.start.getTime() - b.start.getTime());
+}
+
 export const fakeSource: CalendarSource = {
   async listCalendars() {
     reach();
@@ -228,24 +258,29 @@ export const fakeSource: CalendarSource = {
 
   async listEvents(calendarId, timeMin, timeMax) {
     reach(calendarId);
-    const from = toISODate(timeMin);
-    const to = toISODate(timeMax);
-    const out: CalEvent[] = [];
-    for (const ms of load()) {
-      if (ms.calendarId !== calendarId) continue;
-      if (!ms.repeat) {
-        const ev = occurrence(ms, ms.day, false);
-        if (ev.end > timeMin && ev.start < timeMax) out.push(ev);
-        continue;
-      }
-      for (let d = from > ms.day ? addDays(from, -7) : ms.day; d <= to; d = addDays(d, 1)) {
-        if (!occursOn(ms.repeat, ms.day, d) || ms.exdates.includes(d)) continue;
-        const ev = occurrence(ms, d, true);
-        if (ev.end > timeMin && ev.start < timeMax) out.push(ev);
-      }
-    }
-    return out.sort((a, b) => a.start.getTime() - b.start.getTime());
+    reported.set(calendarId, mastersOf(calendarId));
+    return windowEvents(calendarId, timeMin, timeMax);
   },
+
+  // The demo's feed compares the masters with what it last reported for the calendar (`since` is not needed).
+  async listChanges(calendarId) {
+    reach(calendarId);
+    const before = reported.get(calendarId);
+    const now = mastersOf(calendarId);
+    reported.set(calendarId, now);
+    if (!before) return { events: [], gone: [], whole: true };
+    const out: CalendarChanges = { events: [], gone: [...before.keys()].filter((id) => !now.has(id)), whole: false };
+    for (const [id, json] of now) {
+      if (before.get(id) === json) continue;
+      const ms = JSON.parse(json) as Master;
+      const was = before.get(id);
+      if (ms.repeat || (was && (JSON.parse(was) as Master).repeat)) out.whole = true;
+      else out.events.push(occurrence(ms, ms.day, false));
+    }
+    return out;
+  },
+
+  now: () => currentTime(),
 
   async nextOccurrence(calendarId, id, after) {
     reach(calendarId);

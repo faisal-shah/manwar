@@ -4,7 +4,6 @@ import { todayOccurrences } from '../../tasks/state';
 import { ColumnHead, NoColumns, nothingToDo, useStartInView } from './DayView';
 import { buildColumns, isAllDone } from './logic';
 import { TaskCard, UFG_COLOR } from './TaskCard';
-import { TasksOverlays } from './overlays';
 import { taskFilter } from './view';
 import './columns.css';
 import './tasks.css';
@@ -48,7 +47,6 @@ export function TodayTasksPane() {
           );
         })}
       </div>
-      <TasksOverlays />
     </div>
   );
 }

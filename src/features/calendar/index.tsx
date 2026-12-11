@@ -3,7 +3,6 @@ import type { TabDef } from '../../app/tab';
 import { today } from '../../lib/clock';
 import { CalendarBody } from './CalendarBody';
 import { NavControls } from './Controls';
-import { CalendarOverlays } from './Overlays';
 import { ProgressStrip } from './ProgressStrip';
 import { createNav, navTitle, openEditor, periodOf, savedView } from './state';
 import './calendar.css';
@@ -17,7 +16,6 @@ function Body() {
     <div class="cal-tab">
       <ProgressStrip />
       <CalendarBody nav={nav} />
-      <CalendarOverlays />
     </div>
   );
 }

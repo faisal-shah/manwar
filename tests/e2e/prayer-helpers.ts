@@ -58,7 +58,7 @@ export async function writeFields(household: string, path: string, fields: Recor
 }
 
 /** A household document as stored ({} while there is none). */
-async function readDoc(household: string, path: string): Promise<Record<string, unknown>> {
+export async function readDoc(household: string, path: string): Promise<Record<string, unknown>> {
   const res = await fetch(docUrl(household, path), { headers: OWNER });
   if (res.status === 404) return {};
   return fromValue({ mapValue: await res.json() }) as Record<string, unknown>;

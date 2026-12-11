@@ -2,10 +2,11 @@ import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
 import { defineSecret, defineString } from 'firebase-functions/params';
-import { HttpsError, onCall, type CallableOptions } from 'firebase-functions/v2/https';
+import { HttpsError, onCall, onRequest, type CallableOptions } from 'firebase-functions/v2/https';
 import { OAuth2Client } from 'google-auth-library';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { PAIRING_TTL_MS, codeFromBytes, deviceName, deviceUid, isDeviceId, normalizeCode, rateLimiter } from './pairing.js';
+import { CHANNEL_TTL_S, isWatchList, noticeMatches, planChannels, readNotice, type Channel } from './push.js';
 import { exchangeRedirect, householdIdFor, isAllowedAccount, isCodeVerifier, missingScopes, parseAccountList } from './policy.js';
 
 initializeApp();
@@ -128,8 +129,10 @@ async function caller(req: { auth?: { token: Record<string, unknown> } }): Promi
 }
 
 /** A fresh Calendar access token for the signed-in household. */
-export const googleAccessToken = onCall(opts, async (req) => {
-  const { hid } = await caller(req);
+export const googleAccessToken = onCall(opts, async (req) => accessTokenFor((await caller(req)).hid));
+
+/** A Calendar access token from the household's refresh token, or the error a person can act on. */
+async function accessTokenFor(hid: string): Promise<{ accessToken: string; expiresAt: number }> {
   const snap = await tokenDoc(hid).get();
   const refreshToken = snap.get('refreshToken');
   if (typeof refreshToken !== 'string')
@@ -158,7 +161,112 @@ export const googleAccessToken = onCall(opts, async (req) => {
     }
     throw new HttpsError('unavailable', 'Could not reach Google. Try again shortly.');
   }
+}
+
+/*
+ * Calendar push (push.ts): Google calls calendarPush when a watched
+ * calendar changes, which stamps households/{hid}/sync/calendar; the wall
+ * and its phones fetch the changes when it moves. The wall asks for its
+ * calendars to be watched (watchCalendars). Channels live in the top-level
+ * calendarChannels collection, which the rules keep from every client.
+ */
+const CALENDAR_API = 'https://www.googleapis.com/calendar/v3';
+const channelDoc = (id: string) => db.doc(`calendarChannels/${id}`);
+const syncDoc = (hid: string) => db.doc(`households/${hid}/sync/calendar`);
+const pushAddress = () => `https://us-central1-${process.env.GCLOUD_PROJECT}.cloudfunctions.net/calendarPush`;
+
+async function google(token: string, path: string, body: unknown): Promise<Response> {
+  return fetch(CALENDAR_API + path, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  });
+}
+
+/** Open a channel on one calendar; null when Google will not watch it (a holiday calendar, one no longer shared). */
+async function openChannel(token: string, hid: string, calendarId: string): Promise<Channel | null> {
+  const id = randomUUID();
+  const secret = randomBytes(24).toString('base64url');
+  const res = await google(token, `/calendars/${encodeURIComponent(calendarId)}/events/watch`, {
+    id,
+    type: 'web_hook',
+    address: pushAddress(),
+    token: secret,
+    params: { ttl: String(CHANNEL_TTL_S) },
+  });
+  const got = (await res.json().catch(() => null)) as { resourceId?: unknown; expiration?: unknown } | null;
+  const expiration = Number(got?.expiration);
+  if (!res.ok || typeof got?.resourceId !== 'string' || !Number.isFinite(expiration)) {
+    console.warn(`watch refused (${res.status}) for a calendar of ${hid}`);
+    return null;
+  }
+  const channel: Channel = { id, hid, calendarId, resourceId: got.resourceId, token: secret, expiration };
+  await channelDoc(id).set(channel);
+  return channel;
+}
+
+/** Stop a channel (one already gone at Google counts as stopped) and forget it. */
+async function closeChannel(token: string, c: Channel): Promise<void> {
+  const res = await google(token, '/channels/stop', { id: c.id, resourceId: c.resourceId }).catch(() => null);
+  if (res && !res.ok && res.status !== 404) console.warn(`channel stop failed (${res.status}) for ${c.hid}`);
+  await channelDoc(c.id).delete();
+}
+
+/**
+ * Watch the calendars the wall shows (`calendars`, their ids), and only
+ * those: a channel still good is kept, one about to end replaced, one on a
+ * calendar no longer shown stopped. Says which are watched and until when
+ * (also in the sync document, for the phones). The emulator has no Google:
+ * there nothing is watched.
+ */
+export const watchCalendars = onCall<{ calendars?: unknown }>(opts, async (req) => {
+  // A paired device switched to the wall layout is a wall too.
+  const { hid } = await caller(req);
+  const wanted = req.data?.calendars;
+  if (!isWatchList(wanted)) throw new HttpsError('invalid-argument', 'Expected a list of calendar ids.');
+  if (emulator) return { watched: [], until: 0 };
+  const { accessToken } = await accessTokenFor(hid);
+  const have = (await db.collection('calendarChannels').where('hid', '==', hid).get()).docs.map((d) => d.data() as Channel);
+  const plan = planChannels(wanted, have, Date.now());
+  // New ones first, so a calendar being renewed is never unwatched.
+  const opened = await Promise.all(plan.open.map((id) => openChannel(accessToken, hid, id).catch(() => null)));
+  await Promise.all(plan.stop.map((c) => closeChannel(accessToken, c).catch(() => undefined)));
+  const live = [...plan.keep, ...opened.filter((c): c is Channel => c !== null)];
+  const watched = live.map((c) => c.calendarId);
+  const until = live.length ? Math.min(...live.map((c) => c.expiration)) : 0;
+  await syncDoc(hid).set({ watched, until }, { merge: true });
+  return { watched, until };
 });
+
+/** The webhook is public (Google calls it): each instance refuses calls past 120 a minute before any read. */
+const pushLimit = emulator ? () => true : rateLimiter(120, 60);
+
+/**
+ * Google's notice that a watched calendar changed (headers only). Answered
+ * 204 whatever it was, so Google does not retry; only a notice with its
+ * channel's token and resource stamps the household's sync document.
+ */
+export const calendarPush = onRequest(
+  { region: 'us-central1', serviceAccount: RUNTIME_SERVICE_ACCOUNT, maxInstances: 2, memory: '256MiB' },
+  async (req, res) => {
+    if (req.method !== 'POST') {
+      res.status(405).end();
+      return;
+    }
+    if (!pushLimit(Date.now())) {
+      res.status(429).end();
+      return;
+    }
+    const notice = readNotice(req.headers);
+    if (notice?.state === 'exists') {
+      const snap = await channelDoc(notice.channelId).get();
+      const channel = snap.exists ? (snap.data() as Channel) : null;
+      if (channel && noticeMatches(notice, channel)) await syncDoc(channel.hid).set({ changedAt: Date.now() }, { merge: true });
+    }
+    res.status(204).end();
+  },
+);
 
 /*
  * Phones. The wall makes a pairing code (Settings > Phones, behind the

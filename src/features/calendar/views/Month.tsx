@@ -20,6 +20,8 @@ const GAP = 0.2;
 /** Item lines that fit `h` rem of a week row under its date line. */
 const fits = (h: number) => Math.max(0, Math.floor((h - HEAD - GAP) / (LINE + GAP)));
 
+const fitsSeen = new WeakMap<CalNav, Map<number, Fit>>();
+
 interface Fit {
   /** Lines in every week row. */
   lines: number;
@@ -30,16 +32,23 @@ interface Fit {
 /**
  * As many item lines as the week rows have room for, so a tall month shows
  * more and a short one (large text, six weeks, the Home pane) never cuts
- * "N more" off.
+ * "N more" off. The view remounts on every page turn: the fit last measured
+ * for its calendar (the tab's, Home's) and week count is where it starts,
+ * so a page turn renders once instead of twice.
  */
-function useFit(ref: RefObject<HTMLElement | null>, weeks: number): Fit {
-  const [fit, setFit] = useState<Fit>({ lines: 3, corner: 3 });
+function useFit(ref: RefObject<HTMLElement | null>, weeks: number, nav: CalNav): Fit {
+  let seen = fitsSeen.get(nav);
+  if (!seen) fitsSeen.set(nav, (seen = new Map()));
+  const known = seen;
+  const [fit, setFit] = useState<Fit>(() => known.get(weeks) ?? { lines: 3, corner: 3 });
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
     const measure = () => {
       const rem = remPx();
       const box = el.getBoundingClientRect();
+      // Not drawn (under the prayer face): measured again once it is.
+      if (!box.height) return;
       const rowPx = box.height / weeks;
       // At least one line, for "N more".
       const lines = Math.max(1, fits(rowPx / rem));
@@ -48,6 +57,7 @@ function useFit(ref: RefObject<HTMLElement | null>, weeks: number): Fit {
       const lastTop = box.bottom - rowPx;
       if (fab && fab.left < box.right && fab.right > box.right - box.width / 7 && fab.top < box.bottom && fab.bottom > lastTop)
         corner = Math.min(lines, fits((fab.top - lastTop) / rem - GAP));
+      known.set(weeks, { lines, corner });
       setFit((f) => (f.lines === lines && f.corner === corner ? f : { lines, corner }));
     };
     measure();
@@ -65,7 +75,7 @@ export function MonthView({ nav }: { nav: CalNav }) {
   const weeks: ISODate[][] = [];
   for (let d = p.from; d <= p.to; d = addDays(d, 7)) weeks.push(dateRange(d, addDays(d, 6)));
   const grid = useRef<HTMLDivElement>(null);
-  const fit = useFit(grid, weeks.length);
+  const fit = useFit(grid, weeks.length, nav);
   return (
     <div class="monthv">
       <div class="month-head">

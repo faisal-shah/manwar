@@ -71,6 +71,11 @@ flowchart LR
   Cal -->|token| Tok[googleAccessToken]
   Fn --> Priv[(households/hid/private/google)]
   Tok --> Priv
+  Cal -->|calendars shown| Watch[watchCalendars]
+  Watch -->|events.watch| GCal[Google Calendar]
+  GCal -->|change notice| Push[calendarPush]
+  Push -->|changedAt| SyncDoc[(households/hid/sync/calendar)]
+  SyncDoc -->|listener: fetch changes| Cal
 ```
 
 - **Data**: everything app-side is in Firestore under `households/{hid}/<collection>`
@@ -117,8 +122,8 @@ flowchart LR
   go with the release it returns, its effect's cleanup, so the window narrows
   back once the view pages on or unmounts), caches a snapshot
   in localStorage for offline display (marked with its household: another
-  household opening drops the calendars and ignores it), polls every 3
-  minutes, and joins each
+  household opening drops the calendars and ignores it), keeps it current
+  (below, Calendar sync), and joins each
   event with `EventMeta` (Firestore `eventMeta`, keyed by
   `metaKey(calendarId, seriesId ?? id)`). An occurrence's own document
   overrides its series' document field by field (empty `profiles` = inherit,
@@ -171,6 +176,42 @@ flowchart LR
   (`events.move`) instead of adding a second copy. The snapshot names its household; a change of household
   clears everything and drops another household's snapshot, and a fetch
   that outlives its household is discarded.
+- **Calendar sync** (`calendar/engine.ts` `fetchCalendar`, `calendar/push.ts`,
+  `functions/src/push.ts`): each calendar is fetched whole (`listEvents`,
+  expanded, `fields=` naming only what `GEvent` reads) for its window, then
+  each poll asks only what changed since the last answer (`listChanges`:
+  `updatedMin` on Google's clock, read from its answers' Date header, less
+  two minutes, unexpanded and without time bounds, so an event moved out of
+  the window is heard of too; `withChanges` puts a changed event in place of
+  what had its id or series id, within the window, and takes `gone` ids
+  off, a whole series by its id). A change to a series (an occurrence
+  changed or the master) cannot be applied from the feed (occurrences it
+  does not list move), so `whole` fetches that calendar whole, as does a
+  410 (Google keeps changes only so far back), the window moving, an hour
+  since the whole fetch (`WHOLE_EVERY_MS`), and a calendar shown again.
+  The demo source's feed compares its masters with what it last reported.
+  Push: the wall asks `watchCalendars` (as it starts, when the calendars
+  shown change, every 6 hours) to watch the shown calendars that are not
+  holiday calendars (Google watches none: "Push notifications are not
+  supported by this resource"); the Function keeps a channel per calendar
+  in the top-level `calendarChannels` (no client reaches it), replacing one
+  with under two days of its week left, opening the new one before
+  stopping the old, and writes `watched` and `until` to
+  `households/{hid}/sync/calendar` (members read it; only the Functions
+  write it). Google calls `calendarPush` (public, rate limited) on a
+  change; a notice with its channel's token and resource stamps
+  `changedAt` there, and every device listening fetches 1.5 seconds later.
+  The first answer of the listener is what was there already. The poll
+  (any fetch resets it) runs every 3 minutes, or every 30 while `pushed`
+  covers every shown calendar but holiday ones. In the emulator nothing is
+  watched; e2e stamps the document itself (`calendar-push.spec.ts`).
+- **Pruning**: once a day the wall removes `eventMeta` documents for events
+  over or gone (`calendar/prune.ts` picks at most 40 not updated for a
+  year, outside the window, not countdowns, of a calendar that answered;
+  Google is asked about each with `nextOccurrence`, and an error keeps it;
+  a calendar no longer listed takes its documents), after
+  `whenConfirmed(['eventMeta'])`, and dismissed notes over a week old
+  (`staleMessages`, `features/messages`).
 - **Google mapping** (`calendar/google.ts`, the API boundary): working
   locations, focus time, cancelled stubs and invitations the household
   declined are not on the wall; birthdays, Gmail events and locked copies
@@ -697,7 +738,10 @@ flowchart LR
   own overlays on the page are inert too (`coverFamily`) and a field there
   loses focus, and `html[data-face='prayer']` pins the root font size to
   the standard scale (the wall's text size would push its layouts out of
-  their canvas). Unmounting gives them back, so a sign-out that takes the
+  their canvas) and stops drawing `#app` (`content-visibility: hidden`: its
+  state and scroll stay). A family view that measures itself does it once
+  it is drawn again (Month's `useFit` skips a zero height; Schedule scrolls
+  to now once it has a height). Unmounting gives them back, so a sign-out that takes the
   shell away while the prayer face shows leaves the Connect screen usable.
   Playwright's role queries ignore inert: scope a spec's queries to
   `.prayer-face`.
@@ -800,7 +844,7 @@ flowchart LR
   from in-memory blobs (media elements fetch in byte ranges, which the
   runtime cache does not answer reliably offline); `preloadSounds` warms
   those the settings use and lets go of the others.
-- **Media** (`public/prayer/`, about 30 MB): not in the precache
+- **Media** (`public/prayer/`, about 27 MB): not in the precache
   (`globIgnores` in vite.config.ts), so phones never download it. The
   service worker caches each file as the wall uses it (CacheFirst, in a
   cache named by the media's content, `PRAYER_MEDIA_CACHE`; the indexes
@@ -911,6 +955,15 @@ so `1rem` = 10 design px. Use rem for every size. Tokens are CSS variables in
 - **The + button** covers the bottom-right corner. A scroller that can pass
   under it ends with `padding-bottom: var(--fab-clear)`; Month gives the
   corner day fewer lines (`useFit` in `views/Month.tsx`).
+- **Tabs** (`app/App.tsx` `Shell`): every tab shown stays mounted, in a
+  `.tab-pane` (`display: contents`) hidden while another shows, so a
+  switch is a style change. `useTabActive()` (`app/tabActive.ts`) says
+  whether a component's tab is the one shown (true on the phone): the
+  Calendar body lets its fetch window go while hidden, and Home's calendar
+  returns to today when Home shows again. Overlay hosts a tab would mount
+  twice live once in `Overlays` (`app/tabs.tsx`: `CalendarOverlays`,
+  `TasksOverlays`, which holds the star history). In e2e, scope a tab's
+  own markup to `shownTab` (`tests/e2e/demo-helpers.ts`).
 - **Layers**: what covers what on the page is one ordered list of tokens
   (`--z-*` in `styles/base.css`); a new layer takes a token placed against
   all the others, never a number of its own (`tests/unit/layers.test.ts`

@@ -1,6 +1,7 @@
 import { effect } from '@preact/signals';
 import { registerSW } from 'virtual:pwa-register';
 import { startCalendarSync } from '../calendar/engine';
+import { startCalendarPush } from '../calendar/push';
 import { stepAmbientMotion } from '../core/ambient';
 import { followDisplayCommands, startDisplay } from '../core/display';
 import { holdWakeLock } from '../core/kiosk';
@@ -10,6 +11,7 @@ import { keepFieldAboveKeyboard, keepScaleWithKeyboard } from '../core/viewport'
 import { startWeather } from '../core/weather';
 import { seedIfEmpty } from '../data/seed';
 import { keepGroceryMemory } from '../features/lists/memory';
+import { startMessagePrune } from '../features/messages/state';
 import { startReminders } from '../features/reminders/state';
 import { ready, unsentWrites } from '../data/store';
 import { prayerBusy, prayerSettled } from './face';
@@ -55,6 +57,7 @@ export function startApp(): void {
     if (session.value.state !== 'signedIn' || !ready.value || started) return;
     started = true;
     startCalendarSync();
+    startCalendarPush();
     if (isPhone) return;
     void movePlace();
     startWeather();
@@ -65,6 +68,7 @@ export function startApp(): void {
     startIdleReturn();
     holdSleepForTimer();
     startReminders();
+    startMessagePrune();
     followDisplayCommands();
     loadPrayer();
   });

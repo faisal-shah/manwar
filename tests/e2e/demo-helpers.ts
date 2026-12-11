@@ -10,6 +10,9 @@ import { FS, OWNER } from './phone-helpers';
 const CALENDAR_KEY = 'manwar.demoCalendar.v1';
 
 /** A timed demo event (a calendar/fake.ts master): `startMin` after midnight, `durMin` long. */
+/** The wall's tab on screen: tabs shown before stay in the page, hidden (app/App.tsx), so scope a tab's own markup to this. */
+export const shownTab = '.tab-pane:not([hidden])';
+
 export const demoTimed = (id: string, title: string, day: string, startMin: number, durMin: number, extra: object = {}) => ({
   id,
   calendarId: 'family@demo',

@@ -56,9 +56,13 @@ service cloud.firestore {
         allow update: if member(hid)
           && request.resource.data.get('redeemedBy', {}).diff(resource.data.get('redeemedBy', {})).changedKeys().size() == 0;
       }
+      // Calendar push: stamped by the Functions when a watched calendar changes.
+      match /sync/{doc} {
+        allow read: if member(hid);
+      }
       match /{collection}/{docId} {
         allow read, write: if member(hid)
-          && !(collection in ['private', 'devices', 'taskStates', 'ledger', 'rewards']);
+          && !(collection in ['private', 'devices', 'taskStates', 'ledger', 'rewards', 'sync']);
       }
     }
   }

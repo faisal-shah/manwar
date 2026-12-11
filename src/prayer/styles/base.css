@@ -28,6 +28,12 @@
   font-size: min(0.625vw, calc(var(--app-h) * 0.01));
 }
 
+/* The family face under it is not drawn while it shows: its clock, polls and
+   syncs change nothing anyone sees, and it keeps its scroll and state. */
+:root[data-face='prayer'] #app {
+  content-visibility: hidden;
+}
+
 .prayer-face {
   position: fixed;
   inset: 0;

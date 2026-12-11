@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { listenToWall } from './demo-helpers';
+import { listenToWall, shownTab } from './demo-helpers';
 import { writeFields } from './prayer-helpers';
 
 /*
@@ -70,7 +70,7 @@ async function setIdleReturn(page: Page) {
 test('a first-run household shows how to add people, and the button opens Profiles', async ({ page }) => {
   await open(page, '&seed=none');
   await rail(page, 'Tasks').click();
-  const prompt = page.locator('.no-profiles');
+  const prompt = page.locator(`${shownTab} .no-profiles`);
   await expect(prompt).toContainText('Add your family in Settings, under Profiles.');
   await expect(page.getByText('Every profile is hidden')).toHaveCount(0);
   await page.getByRole('tab', { name: 'Week' }).click();

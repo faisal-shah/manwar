@@ -2,7 +2,19 @@ import { batch as signalBatch, computed, effect, signal, type ReadonlySignal, ty
 import { isPhone } from '../app/layout';
 import { demoMode } from '../config';
 import { listAdd } from '../data/settings';
-import { data, householdId, patch, profileById, put, remove as removeDoc, settings, upsert } from '../data/store';
+import {
+  batch,
+  data,
+  householdId,
+  patch,
+  profileById,
+  put,
+  remove as removeDoc,
+  settings,
+  upsert,
+  whenConfirmed,
+} from '../data/store';
+import { metaToCheck } from './prune';
 import { EVERYONE, NOBODY, type EventMeta, type ISODate } from '../data/types';
 import { sameIds } from '../lib/assignees';
 import { addDays, addMonths, dateAt, diffDays, toISODate } from '../lib/date';
@@ -16,6 +28,7 @@ import {
   isHolidayCalendar,
   seriesOf,
   type CalEvent,
+  type CalendarChanges,
   type CalendarInfo,
   type CalendarSource,
   type EditScope,
@@ -252,13 +265,14 @@ async function fetchAll(): Promise<void> {
   const stale = () => householdId.peek() !== household;
   const w = fetchWindow();
   requested = w;
+  askedAt = Date.now();
   sync.value = { ...sync.value, loading: true };
   try {
     const cals = await source.listCalendars();
     if (stale()) return;
     renew(calendars, cals);
     const asked = visibleCalendars();
-    const answers = await Promise.allSettled(asked.map((c) => source.listEvents(c.id, dateAt(w.from), dateAt(w.to))));
+    const answers = await Promise.allSettled(asked.map((c) => fetchCalendar(c.id, w)));
     if (stale()) return;
     const got = takeAnswers(asked, answers);
     if (got.answered.length || !got.shown.length) renew(loaded, w);
@@ -273,6 +287,7 @@ async function fetchAll(): Promise<void> {
     else clearPause();
     sync.value = syncState(got);
     if (loaded.peek()) saveSnapshot(household);
+    if (!limit) void pruneMeta(new Set(got.answered.map((c) => c.id)));
   } catch (e) {
     if (stale()) return;
     if (e instanceof RateLimited) pauseSync(e);
@@ -280,6 +295,92 @@ async function fetchAll(): Promise<void> {
   } finally {
     requested = null;
   }
+}
+
+/**
+ * Per calendar: the window its events were last fetched whole for, when
+ * (on this tablet's clock), and from when its changes are not yet known
+ * (on the source's clock). Between whole fetches a poll asks only for what
+ * changed (`listChanges`), which is nothing most of the time.
+ */
+const based = new Map<string, { window: string; wholeAt: number; since: number }>();
+/** A calendar is fetched whole at least this often, and whenever its window moves: Google's feed is the fast path, not the record. */
+const WHOLE_EVERY_MS = 60 * 60_000;
+/** Each ask for changes reaches this far before the last answer, for a change Google listed late. */
+const CHANGES_OVERLAP_MS = 2 * 60_000;
+
+/** A calendar's events in the window `w`, whole or from its changes since the last answer. */
+async function fetchCalendar(calendarId: string, w: Range): Promise<CalEvent[]> {
+  const window = `${w.from}/${w.to}`;
+  const b = based.get(calendarId);
+  // Taken before asking: a change made while the answer is on its way is asked for again next time.
+  const since = source.now();
+  if (b && b.window === window && Date.now() - b.wholeAt < WHOLE_EVERY_MS) {
+    const changes = await source.listChanges(calendarId, b.since - CHANGES_OVERLAP_MS);
+    if (!changes.whole) {
+      b.since = since;
+      return withChanges(calendarId, changes, w);
+    }
+  }
+  const evs = await source.listEvents(calendarId, dateAt(w.from), dateAt(w.to));
+  based.set(calendarId, { window, wholeAt: Date.now(), since });
+  return evs;
+}
+
+/**
+ * The calendar's events on the wall with its changes applied: an event
+ * changed takes the place of what was there under its id (the occurrences
+ * of a series it was until now too), within the window; one gone leaves,
+ * a whole series by its id.
+ */
+export function withChanges(calendarId: string, changes: CalendarChanges, w: Range): CalEvent[] {
+  const drop = new Set([...changes.gone, ...changes.events.map((e) => e.id)]);
+  const from = dateAt(w.from).getTime();
+  const to = dateAt(w.to).getTime();
+  return [
+    ...events.peek().filter((e) => e.calendarId === calendarId && !drop.has(e.id) && !(e.seriesId && drop.has(e.seriesId))),
+    ...changes.events.filter((e) => e.end.getTime() > from && e.start.getTime() < to),
+  ];
+}
+
+let prunedOn: ISODate | null = null;
+
+/**
+ * Once a day on the wall, after a fetch: remove the event documents whose
+ * events are over or gone (prune.ts metaToCheck picks them; Google is asked
+ * about each, and one it still has ahead stays). A calendar the account no
+ * longer lists takes its documents with it. Read from the server's answer,
+ * not a cache that may hold an assignment as it was before another tablet
+ * changed it.
+ */
+async function pruneMeta(answered: Set<string>): Promise<void> {
+  const day = today.peek();
+  if (isPhone || prunedOn === day) return;
+  prunedOn = day;
+  const hid = householdId.peek();
+  await whenConfirmed(['eventMeta']);
+  if (householdId.peek() !== hid) return;
+  const inWindow = new Set(
+    events.peek().flatMap((e) => [metaKey(e.calendarId, e.id), metaKey(e.calendarId, e.seriesId ?? e.id)]),
+  );
+  const listed = new Set(calendars.peek().map((c) => c.id));
+  const todo = metaToCheck(data.eventMeta.peek(), inWindow, answered, listed, currentTime());
+  const after = dateAt(day);
+  const gone = await Promise.all(
+    todo.map(async (c) => {
+      if (!listed.has(c.calendarId)) return c.metaId;
+      try {
+        return (await source.nextOccurrence(c.calendarId, c.id, after)) ? null : c.metaId;
+      } catch {
+        return null;
+      }
+    }),
+  );
+  const ids = gone.filter((id): id is string => id !== null);
+  if (!ids.length || householdId.peek() !== hid) return;
+  const b = batch();
+  ids.forEach((id) => b.remove('eventMeta', id));
+  await b.commit().catch((e: unknown) => console.warn('calendar: could not prune event documents', e));
 }
 
 /** What a fetch's calendars answered: the ones still shown, which of them answered and which failed (with why). */
@@ -344,6 +445,7 @@ function resetForHousehold(household: string | null): void {
   });
   farCache.clear();
   syncedAt.clear();
+  based.clear();
   // Rate limits are per Google account.
   clearPause();
   loaded.value = null;
@@ -415,7 +517,25 @@ export function ensureRange(from: ISODate, to: ISODate): () => void {
 }
 
 let started = false;
+
+/**
+ * Which calendars Google tells the household about when they change, and
+ * until when (`households/{hid}/sync/calendar`, kept by calendar/push.ts);
+ * null while not known.
+ */
+export const pushed = signal<{ watched: string[]; until: number } | null>(null);
 const POLL_MS = 3 * 60_000;
+/** The poll while Google pushes the changes of every calendar shown: a net for a notice that never came. */
+const PUSHED_POLL_MS = 30 * 60_000;
+/** When the last fetch started (this tablet's clock): the poll counts from any fetch, a pushed one too. */
+let askedAt = 0;
+
+/** Every three minutes, or every thirty while every shown calendar is watched (a holiday calendar cannot be, and hardly changes). */
+function pollEvery(): number {
+  const p = pushed.peek();
+  if (!p || !p.watched.length || p.until < Date.now() + POLL_MS) return POLL_MS;
+  return visibleCalendars().every((c) => isHolidayCalendar(c.id) || p.watched.includes(c.id)) ? PUSHED_POLL_MS : POLL_MS;
+}
 
 export function startCalendarSync(): void {
   if (started) return;
@@ -431,7 +551,9 @@ export function startCalendarSync(): void {
     resetForHousehold(next);
     if (next) void refresh();
   });
-  setInterval(() => void refresh(), POLL_MS);
+  setInterval(() => {
+    if (Date.now() - askedAt >= pollEvery()) void refresh();
+  }, 30_000);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void refresh();
   });
@@ -450,6 +572,8 @@ export function startCalendarSync(): void {
     if (sameIds(next, hidden)) return;
     const shownAgain = hidden.some((id) => !next.includes(id));
     hidden = next;
+    // Its events leave the wall: one shown again is fetched whole.
+    next.forEach((id) => based.delete(id));
     signalBatch(() => {
       events.value = shownOnly(events.peek());
       farCountdowns.value = shownOnly(farCountdowns.peek());

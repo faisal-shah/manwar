@@ -119,6 +119,8 @@ test.beforeAll(async () => {
   ).toBe(200);
   expect(await write('owner', `households/${A}/devices/other0000000000000000`)).toBe(200);
   expect(await req('owner', 'PATCH', `pairings/ABCDEFGH`, doc({ hid: A }))).toBe(200);
+  expect(await write('owner', `households/${A}/sync/calendar`)).toBe(200);
+  expect(await write('owner', `calendarChannels/0b6f7a2e-9c1d-4f3b-8a5e-2d4c6b8a0f1e`)).toBe(200);
 });
 
 test('a household reads and writes its own collections', async () => {
@@ -144,6 +146,16 @@ test('nobody reaches households/*/private, not even the household itself', async
   expect(await read(tablet(A), `households/${A}/private`)).toBe(403);
   expect(await write(tablet(A), `households/${A}/private/google`)).toBe(403);
   expect(await req(tablet(A), 'DELETE', `households/${A}/private/google`)).toBe(403);
+});
+
+test('the calendar sync document is read by the household and written only by the Functions; channels by no client', async () => {
+  expect(await read(tablet(A), `households/${A}/sync/calendar`)).toBe(200);
+  expect(await read(phone(A, PHONE), `households/${A}/sync/calendar`)).toBe(200);
+  expect(await read(tablet(B), `households/${A}/sync/calendar`)).toBe(403);
+  expect(await write(tablet(A), `households/${A}/sync/calendar`)).toBe(403);
+  expect(await req(tablet(A), 'DELETE', `households/${A}/sync/calendar`)).toBe(403);
+  expect(await read(tablet(A), 'calendarChannels/0b6f7a2e-9c1d-4f3b-8a5e-2d4c6b8a0f1e')).toBe(403);
+  expect(await write(tablet(A), 'calendarChannels/0b6f7a2e-9c1d-4f3b-8a5e-2d4c6b8a0f1e')).toBe(403);
 });
 
 test('the household document itself is written only by the Functions', async () => {

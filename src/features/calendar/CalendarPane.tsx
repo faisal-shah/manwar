@@ -1,9 +1,9 @@
 import { CalendarDays } from 'lucide-preact';
 import { useLayoutEffect, useMemo } from 'preact/hooks';
+import { useTabActive } from '../../app/tabActive';
 import type { CalendarView } from '../../data/types';
 import { CalendarBody } from './CalendarBody';
 import { NavControls } from './Controls';
-import { CalendarOverlays } from './Overlays';
 import { createNav, navTitle } from './state';
 import './calendar.css';
 
@@ -19,6 +19,11 @@ export function CalendarPane({ view, onViewChange }: { view: CalendarView; onVie
     nav.view.value = view;
     nav.focus.value = null;
   }, [view]);
+  // Home stays mounted while other tabs show: coming back, its calendar is on today again.
+  const active = useTabActive();
+  useLayoutEffect(() => {
+    if (active) nav.focus.value = null;
+  }, [active]);
   const title = navTitle(nav);
   return (
     <section class="cal-pane" aria-label="Calendar">
@@ -31,7 +36,6 @@ export function CalendarPane({ view, onViewChange }: { view: CalendarView; onVie
         <NavControls nav={nav} compact />
       </header>
       <CalendarBody nav={nav} />
-      <CalendarOverlays />
     </section>
   );
 }

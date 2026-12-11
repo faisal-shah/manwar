@@ -40,7 +40,17 @@ export function ScheduleView({ nav }: { nav: CalNav }) {
       const starts = days.flatMap((d) => items.get(d)!.timed.map((ev) => segmentOn(ev, d).startMin));
       min = (starts.length ? Math.min(8 * 60, ...starts) : 8 * 60) - 30;
     }
-    el.scrollTop = Math.max(0, (min / 60) * hourHeight.value * remPx());
+    const top = (min / 60) * hourHeight.value;
+    const scrollTo = () => (el.scrollTop = Math.max(0, top * remPx()));
+    if (el.clientHeight) return void scrollTo();
+    // Not drawn (under the prayer face, which turns the day at midnight): scrolled once it is.
+    const ro = new ResizeObserver(() => {
+      if (!el.clientHeight) return;
+      ro.disconnect();
+      scrollTo();
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
   }, [p.from, p.to, todayPressed.value]);
 
   const cols = { '--cols': String(days.length), '--hour-h': `${H}rem` };

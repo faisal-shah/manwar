@@ -9,7 +9,6 @@ import { Avatar } from '../../ui/profile';
 import { editTask } from './actions';
 import { DayView } from './DayView';
 import { isFiltered, weekTitle, type TaskFilter } from './logic';
-import { TasksOverlays } from './overlays';
 import { UFG_COLOR } from './TaskCard';
 import { dayOffset, firstDay, mode, selectedDay, taskFilter, weekOffset, weekStart } from './view';
 import { WeekView } from './WeekView';
@@ -106,12 +105,7 @@ function FilterMenu() {
 }
 
 function Body() {
-  return (
-    <div class="tk-tab">
-      {mode.value === 'day' ? <DayView /> : <WeekView />}
-      <TasksOverlays />
-    </div>
-  );
+  return <div class="tk-tab">{mode.value === 'day' ? <DayView /> : <WeekView />}</div>;
 }
 
 export const tasksTab: TabDef = {

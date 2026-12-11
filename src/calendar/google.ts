@@ -16,6 +16,7 @@ import {
   eventKey,
   type AccessRole,
   type CalEvent,
+  type CalendarChanges,
   type CalendarInfo,
   type CalendarSource,
   type EventDraft,
@@ -108,6 +109,13 @@ type CallInit = RequestInit & {
 };
 
 /** Google Calendar API boundary: every response is validated here. */
+/** Google's clock less the tablet's, from the last response's Date header (listChanges asks from Google's time). */
+let serverOffset = 0;
+function noteServerTime(res: Response): void {
+  const at = Date.parse(res.headers.get('date') ?? '');
+  if (Number.isFinite(at)) serverOffset = at - Date.now();
+}
+
 async function call<T>(path: string, init: CallInit = {}): Promise<T> {
   const url = new URL(API + path);
   for (const [k, v] of Object.entries(init.query ?? {})) url.searchParams.set(k, v);
@@ -116,6 +124,7 @@ async function call<T>(path: string, init: CallInit = {}): Promise<T> {
   for (;;) {
     const token = await googleAccessToken();
     const { res, body } = await request(url, init, token);
+    noteServerTime(res);
     // A token Google no longer takes (expired early by the tablet's clock, or revoked): ask for a new one, once.
     if (res.status === 401 && !renewed) {
       renewed = true;
@@ -173,6 +182,12 @@ interface GEvent {
   updated?: string;
   originalStartTime?: GTime;
 }
+
+/** The parts of an event the wall reads (GEvent), for `fields`: Google sends nothing else. */
+const EVENT_FIELDS =
+  'id,status,eventType,summary,description,location,visibility,locked,start,end,recurringEventId,recurrence,' +
+  'organizer(email,self),attendees(email,self,responseStatus),guestsCanModify,reminders,updated,originalStartTime';
+const LIST_FIELDS = `items(${EVENT_FIELDS}),nextPageToken`;
 
 interface GReminder {
   method: string;
@@ -376,6 +391,7 @@ async function instancesBefore(cal: string, seriesId: string, before: Date): Pro
 }
 
 const roles = new Map<string, AccessRole>();
+const roleOf = (calendarId: string): AccessRole => roles.get(calendarId) ?? 'reader';
 /** Each calendar's default popup reminders (the calendar list's), for its events that use them. */
 const defaultAlerts = new Map<string, number[]>();
 
@@ -418,15 +434,54 @@ export const googleSource: CalendarSource = {
           timeMin: timeMin.toISOString(),
           timeMax: timeMax.toISOString(),
           maxResults: '2500',
+          fields: LIST_FIELDS,
           ...(pageToken ? { pageToken } : {}),
         },
         background: true,
       });
-      for (const g of r.items ?? []) if (onWall(g)) out.push(toCalEvent(calendarId, g, roles.get(calendarId) ?? 'reader'));
+      for (const g of r.items ?? []) if (onWall(g)) out.push(toCalEvent(calendarId, g, roleOf(calendarId)));
       pageToken = r.nextPageToken;
     } while (pageToken);
     return out;
   },
+
+  async listChanges(calendarId, since) {
+    const out: CalendarChanges = { events: [], gone: [], whole: false };
+    let pageToken: string | undefined;
+    try {
+      do {
+        // Masters and single events as they are (not expanded), deleted ones included, wherever they are in time.
+        const r = await call<{ items?: GEvent[]; nextPageToken?: string }>(
+          `/calendars/${encodeURIComponent(calendarId)}/events`,
+          {
+            query: {
+              updatedMin: new Date(since).toISOString(),
+              maxResults: '2500',
+              fields: LIST_FIELDS,
+              ...(pageToken ? { pageToken } : {}),
+            },
+            background: true,
+          },
+        );
+        for (const g of r.items ?? []) {
+          // An occurrence deleted from its series is only gone; any other change to a series moves occurrences the
+          // feed does not list (a repeat changed, a series cut short): the calendar is fetched whole.
+          if (g.status === 'cancelled') out.gone.push(g.id);
+          else if (g.recurrence || g.recurringEventId) out.whole = true;
+          else if (onWall(g)) out.events.push(toCalEvent(calendarId, g, roleOf(calendarId)));
+          else out.gone.push(g.id);
+        }
+        pageToken = r.nextPageToken;
+      } while (pageToken && !out.whole);
+    } catch (e) {
+      // Google keeps changes only so far back.
+      if (e instanceof GoogleError && e.status === 410) return { events: [], gone: [], whole: true };
+      throw e;
+    }
+    return out;
+  },
+
+  now: () => Date.now() + serverOffset,
 
   async nextOccurrence(calendarId, id, after) {
     const cal = encodeURIComponent(calendarId);

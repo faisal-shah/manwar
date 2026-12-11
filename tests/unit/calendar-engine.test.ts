@@ -54,7 +54,11 @@ vi.mock('../../src/data/store', async () => {
   return { data, settings, profileById, put, upsert, patch, remove, householdId: signal<string | null>('h1') };
 });
 
-const source = vi.hoisted(() => ({}) as CalendarSource);
+// Asked for changes, it says to fetch whole, so every poll here is a whole fetch (calendar-changes.test.ts has the feed).
+const source = vi.hoisted(
+  () =>
+    ({ listChanges: async () => ({ events: [], gone: [], whole: true }), now: () => Date.now() }) as unknown as CalendarSource,
+);
 vi.mock('../../src/calendar/google', () => ({ googleSource: source }));
 vi.mock('../../src/data/session', () => ({ googleAccessToken: async () => 'token' }));
 

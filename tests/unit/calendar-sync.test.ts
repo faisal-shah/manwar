@@ -40,7 +40,11 @@ vi.mock('../../src/data/store', async () => {
   };
 });
 
-const source = vi.hoisted(() => ({}) as CalendarSource);
+// Asked for changes, it says to fetch whole, so every poll here is a whole fetch (calendar-changes.test.ts has the feed).
+const source = vi.hoisted(
+  () =>
+    ({ listChanges: async () => ({ events: [], gone: [], whole: true }), now: () => Date.now() }) as unknown as CalendarSource,
+);
 vi.mock('../../src/calendar/google', () => ({ googleSource: source }));
 // The wall's engine (a phone keeps no snapshot).
 vi.mock('../../src/app/layout', () => ({ isPhone: false }));

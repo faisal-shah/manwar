@@ -2,6 +2,40 @@
 Changelog
 =========
 
+0.4.0 (2026-12-11)
+==================
+
+Added
+-----
+
+- Calendar changes reach the wall and the phones within seconds. Google
+  tells Manwar when a watched calendar changes (the wall keeps its
+  calendars watched, renewing each watch before its week runs out), and
+  every device of the household then fetches what changed. Google does
+  not watch holiday calendars.
+
+Changed
+-------
+
+- The calendar check asks Google only for what changed since the last
+  answer, which is nothing most of the time, instead of every event in
+  the five-month window. Each calendar is still fetched whole once an
+  hour. While Google watches every calendar shown, the check runs every
+  30 minutes instead of every 3.
+- Switching tabs on the wall no longer rebuilds the tab: a tab shown
+  once stays in the page, hidden, and comes back as it was left. Home's
+  calendar comes back on today.
+- The family face is not drawn while the prayer face covers it.
+- The photo library's pictures are at most 1920 pixels on the long side,
+  the tablet's screen (the library is 3 MB smaller).
+- Month view lays out once per page turn instead of twice.
+
+Fixed
+-----
+
+- The wall removes the event documents of events that are over or gone
+  (checked with Google once a day), and notes dismissed over a week ago.
+
 0.3.9 (2026-12-11)
 ==================
 

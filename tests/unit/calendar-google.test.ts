@@ -1541,3 +1541,78 @@ describe('google calendar: series edits and the occurrences changed elsewhere', 
     expect(calls.find((c) => c.method === 'POST')!.body.recurrence).toEqual(['RRULE:FREQ=WEEKLY;COUNT=7']);
   });
 });
+
+describe('changes since a time', () => {
+  const since = Date.parse('2026-11-04T17:00:00Z');
+  const changes = (items: unknown[], status = 200) => {
+    routes.push((c) =>
+      c.path === '/users/me/calendarList'
+        ? { body: calendarList([{ id: CAL, summary: CAL, accessRole: 'owner', primary: true }]) }
+        : undefined,
+    );
+    routes.push((c) =>
+      c.path === `/calendars/${CAL}/events`
+        ? status === 200
+          ? { body: eventsPage(items) }
+          : { status, body: { error: { message: 'The requested minimum modification time lies too far in the past.' } } }
+        : undefined,
+    );
+  };
+  const timed = (id: string, over: Record<string, unknown> = {}) =>
+    base({
+      id,
+      summary: id,
+      start: { dateTime: '2026-11-10T09:00:00-06:00' },
+      end: { dateTime: '2026-11-10T10:00:00-06:00' },
+      ...over,
+    });
+
+  it('asks for every change since the time, unexpanded and wherever it is in time, only the fields the wall reads', async () => {
+    changes([]);
+    await googleSource.listCalendars();
+    await googleSource.listChanges(CAL, since);
+    const q = calls.at(-1)!.query;
+    expect(q.updatedMin).toBe('2026-11-04T17:00:00.000Z');
+    expect(q).not.toHaveProperty('singleEvents');
+    expect(q).not.toHaveProperty('timeMin');
+    expect(q).not.toHaveProperty('timeMax');
+    expect(q.fields).toMatch(/^items\(id,status,.*updated.*\),nextPageToken$/);
+  });
+
+  it('gives events that do not repeat, and takes off the deleted, the declined and an occurrence deleted from its series', async () => {
+    changes([
+      timed('moved'),
+      timed('deleted', { status: 'cancelled' }),
+      timed('declined', { attendees: [{ email: CAL, self: true, responseStatus: 'declined' }] }),
+      {
+        id: 'swim_20261110T150000Z',
+        status: 'cancelled',
+        recurringEventId: 'swim',
+        originalStartTime: { dateTime: '2026-11-10T09:00:00-06:00' },
+      },
+    ]);
+    await googleSource.listCalendars();
+    const got = await googleSource.listChanges(CAL, since);
+    expect(got.whole).toBe(false);
+    expect(got.events.map((e) => e.id)).toEqual(['moved']);
+    expect(got.gone).toEqual(['deleted', 'declined', 'swim_20261110T150000Z']);
+  });
+
+  it('says to fetch whole for a series changed, or an occurrence of one, and when Google keeps no changes that far back', async () => {
+    changes([timed('swim', { recurrence: ['RRULE:FREQ=WEEKLY'] })]);
+    await googleSource.listCalendars();
+    expect((await googleSource.listChanges(CAL, since)).whole).toBe(true);
+    routes = [];
+    changes([timed('swim_20261110T150000Z', { recurringEventId: 'swim' })]);
+    expect((await googleSource.listChanges(CAL, since)).whole).toBe(true);
+    routes = [];
+    changes([], 410);
+    expect(await googleSource.listChanges(CAL, since)).toEqual({ events: [], gone: [], whole: true });
+  });
+
+  it('keeps time by Google’s clock, read from its answers', async () => {
+    routes.push(() => ({ body: calendarList([]), headers: { date: new Date(Date.now() + 90_000).toUTCString() } }));
+    await googleSource.listCalendars();
+    expect(Math.abs(googleSource.now() - (Date.now() + 90_000))).toBeLessThan(2000);
+  });
+});

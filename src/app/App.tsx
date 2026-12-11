@@ -22,6 +22,9 @@ import { athanBlocked, face, prayerLayer } from './face';
 import { MosqueIcon } from '../ui/MosqueIcon';
 import { PhoneApp } from '../phone/PhoneApp';
 import { createPortal } from 'preact/compat';
+import { useMemo } from 'preact/hooks';
+import type { TabId } from '../data/types';
+import { TabActive } from './tabActive';
 
 export function App() {
   if (isPhone) return <PhoneApp />;
@@ -76,6 +79,9 @@ function Shell() {
   const tabs = TABS.filter((t) => !settings.value.hiddenTabs.includes(t.id));
   const tab = TABS.find((t) => t.id === activeTab.value) ?? TABS[1];
   const badges = RailBadges();
+  // Every tab shown stays mounted, hidden while another shows: switching back is a style change, not a rebuild.
+  const visited = useMemo(() => new Set<TabId>(), []);
+  visited.add(tab.id);
   return (
     <div class="shell">
       <nav class="rail" aria-label="Tabs">
@@ -110,7 +116,15 @@ function Shell() {
       <div class="main">
         <TopBar title={tab.title?.() ?? null} Controls={tab.Controls} />
         <div class="tab-body">
-          <tab.Body />
+          {tabs
+            .filter((t) => t.id === tab.id || visited.has(t.id))
+            .map((t) => (
+              <div key={t.id} class="tab-pane" hidden={t.id !== tab.id}>
+                <TabActive.Provider value={t.id === tab.id}>
+                  <t.Body />
+                </TabActive.Provider>
+              </div>
+            ))}
         </div>
         {tab.onAdd && (
           <button type="button" class="fab" aria-label="Add" onClick={tab.onAdd}>

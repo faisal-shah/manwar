@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { createHash } from 'node:crypto';
+import { shownTab } from './demo-helpers';
 
 /*
  * The wall as a family uses it on the first morning: a landscape Android
@@ -118,7 +119,7 @@ test('Tasks: a sideways swipe on the cards brings the next columns in', async ({
 test('Tasks, Rewards and Home: a family of six sees the row of people continue past the edge', async ({ browser }) => {
   const { ctx, page, name } = await tablet(browser);
   await rail(page, 'Tasks').click();
-  await expect(page.locator('.pcols > .pcol')).toHaveCount(5, { timeout: 45_000 });
+  await expect(page.locator(`${shownTab} .pcols > .pcol`)).toHaveCount(5, { timeout: 45_000 });
   await seedDoc(name, 'profiles', { id: 'p5', name: 'Zaynab', color: '#7E5BA6', order: 10, stars: 0, createdAt: 10 });
   await seedDoc(name, 'profiles', { id: 'p6', name: 'Ibrahim', color: '#CE632D', order: 11, stars: 0, createdAt: 11 });
   /** How much of the first column past the row's edge shows, in rem, with the columns before it whole. */
@@ -130,15 +131,15 @@ test('Tasks, Rewards and Home: a family of six sees the row of people continue p
       const cut = cols.findIndex((c) => c.right > edge + 0.5);
       return { whole: cut, shows: cut < 0 ? 0 : (edge - cols[cut].left) / rem };
     }, col);
-  await expect(page.locator('.pcols > .pcol')).toHaveCount(7);
+  await expect(page.locator(`${shownTab} .pcols > .pcol`)).toHaveCount(7);
   await page.waitForTimeout(400);
-  const tasks = await peek('.pcols', ':scope > .pcol');
+  const tasks = await peek(`${shownTab} .pcols`, ':scope > .pcol');
   expect(tasks.whole).toBe(4);
   expect(tasks.shows).toBeGreaterThan(3);
 
   await rail(page, 'Rewards').click();
-  await expect(page.locator('.pcols > .pcol')).toHaveCount(6);
-  const rewards = await peek('.pcols', ':scope > .pcol');
+  await expect(page.locator(`${shownTab} .pcols > .pcol`)).toHaveCount(6);
+  const rewards = await peek(`${shownTab} .pcols`, ':scope > .pcol');
   expect(rewards.whole).toBe(4);
   expect(rewards.shows).toBeGreaterThan(3);
 

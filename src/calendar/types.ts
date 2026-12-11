@@ -109,10 +109,27 @@ export class RateLimited extends Error {
   }
 }
 
+export interface CalendarChanges {
+  events: CalEvent[];
+  gone: string[];
+  whole: boolean;
+}
+
 export interface CalendarSource {
   listCalendars(): Promise<CalendarInfo[]>;
   /** Occurrences overlapping [timeMin, timeMax), recurring events expanded. */
   listEvents(calendarId: string, timeMin: Date, timeMax: Date): Promise<CalEvent[]>;
+  /**
+   * What changed on a calendar since `since` (on the source's clock,
+   * `now()`), wherever it is in time: events that do not repeat to put on
+   * the wall (`events`), and ids to take off (`gone`: an event or a whole
+   * series deleted, cancelled, declined or otherwise not shown). `whole`
+   * when that cannot say it all (a series changed, or `since` too far back):
+   * fetch the calendar whole instead.
+   */
+  listChanges(calendarId: string, since: number): Promise<CalendarChanges>;
+  /** The source's clock (Google's, read from its answers), which listChanges' `since` is on. */
+  now(): number;
   /**
    * The first occurrence of an event, a series or one occurrence (by id) that
    * has not ended by `after`; null when there is none. For countdowns beyond

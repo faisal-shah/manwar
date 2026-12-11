@@ -2,7 +2,6 @@ import { EyeOff, Star } from 'lucide-preact';
 import type { TabDef } from '../../app/tab';
 import { editReward } from './actions';
 import { RewardEditorHost } from './Editor';
-import { HistoryHost } from './History';
 import { RedeemedHost, RewardsView, hideRedeemed } from './RewardsView';
 import '../tasks/columns.css';
 import '../tasks/tasks.css';
@@ -27,7 +26,6 @@ function Body() {
       <RewardsView />
       <RewardEditorHost />
       <RedeemedHost />
-      <HistoryHost />
     </div>
   );
 }

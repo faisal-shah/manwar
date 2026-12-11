@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { shownTab } from './demo-helpers';
 
 /*
  * Layout, contrast and touch on the wall: geometry measured in the page.
@@ -470,13 +471,13 @@ test("a tap on a control's edge is never a neighbour's", async ({ page }) => {
   // Column heads: the star pill over the section buttons and over a scrolled column's cards.
   await rail(page, 'Tasks').click();
   await expect(page.locator('[data-column="asiyah"] .tk-sec').first()).toBeVisible();
-  expect(await stolen(page, '.pcol .tk-sec, .pcol .tk-card button', '.pill')).toEqual([]);
+  expect(await stolen(page, `${shownTab} .pcol .tk-sec, ${shownTab} .pcol .tk-card button`, '.pill')).toEqual([]);
   await rail(page, 'Rewards').click();
-  const body = page.locator('[data-column="asiyah"] .pcol-body');
+  const body = page.locator(`${shownTab} [data-column="asiyah"] .pcol-body`);
   await expect(body.locator('.rw-card').first()).toBeVisible();
   for (const by of [7, 23, 41]) {
     await body.evaluate((el, y) => (el.scrollTop = y), by);
-    expect(await stolen(page, '[data-column="asiyah"] .rw-card button', '.pill')).toEqual([]);
+    expect(await stolen(page, `${shownTab} [data-column="asiyah"] .rw-card button`, '.pill')).toEqual([]);
   }
 });
 
