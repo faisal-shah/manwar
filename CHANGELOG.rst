@@ -2,6 +2,17 @@
 Changelog
 =========
 
+0.3.7 (2026-12-11)
+==================
+
+Changed
+-------
+
+- Only the wall opens full screen when installed. An installed phone
+  shows Android's status and navigation bars again, as before 0.3.6. A
+  phone that installed Manwar under 0.3.6 keeps full screen until its
+  icon is removed and the app installed again.
+
 0.3.6 (2026-12-11)
 ==================
 

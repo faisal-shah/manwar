@@ -409,6 +409,17 @@ sequenceDiagram
   `html[data-layout]` scopes the phone's CSS
   (`phone/phone.css`: rem is 62.5% of the phone's font size, and shared
   sheets, dialogs, popovers and toasts are re-laid for a narrow screen).
+- **Installed app** (`app/manifest.ts`): the manifest (vite.config.ts) is
+  `standalone`, so an installed phone keeps Android's status and
+  navigation bars. The build emits the wall's copy beside it,
+  `manifest-wall.webmanifest` (the `wall-manifest` plugin: VitePWA's
+  manifest with `display: fullscreen`, nothing else changed), and the wall
+  points the page's manifest link at it as it starts (`linkManifest`), so
+  the installed wall covers the whole screen. Both share the start URL,
+  the installed app's identity. A browser keeps the display mode an app
+  was installed with: an icon installed under the other manifest is
+  removed and installed again (`tests/e2e/manifest.spec.ts` reads what
+  Chromium would install).
 - **Identity**: a paired phone's Auth user is `<hid>.phone.<deviceId>` with
   claims `hid`, `account`, `device`. `firestore.rules` count it a member
   only while `devices/{device}` exists (one extra read per request, for

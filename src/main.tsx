@@ -13,7 +13,8 @@ import { installAutoDirection } from './ui/bidi';
 import { initSession } from './data/session';
 import { startApp } from './app/start';
 import { buildId, canonicalHost, forwardedHosts } from './config';
-import { layout } from './app/layout';
+import { isPhone, layout } from './app/layout';
+import { linkManifest } from './app/manifest';
 
 // One origin for the wall: the OAuth client and the browser storage (Firestore
 // cache, offline snapshot) are both per origin.
@@ -22,6 +23,7 @@ if (forwardedHosts.includes(location.hostname))
 
 document.documentElement.dataset.build = buildId;
 document.documentElement.dataset.layout = layout;
+linkManifest(!isPhone);
 
 installAutoDirection();
 initSession();

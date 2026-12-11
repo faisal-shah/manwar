@@ -2,9 +2,10 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { defineConfig, searchForWorkspaceRoot } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import preact from '@preact/preset-vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { WALL_MANIFEST } from './src/app/manifest';
 import { APP_TITLE, NAME_AR } from './src/ui/brand';
 
 /**
@@ -22,6 +23,32 @@ const PRAYER_MEDIA_CACHE = (() => {
   return `prayer-media-${h.digest('hex').slice(0, 12)}`;
 })();
 
+/**
+ * The wall's manifest (app/manifest.ts): the one VitePWA emits, with `display: fullscreen`, so the two
+ * never differ in anything else.
+ */
+function wallManifest(): Plugin {
+  return {
+    name: 'wall-manifest',
+    apply: 'build',
+    enforce: 'post',
+    // After VitePWA's own generateBundle, which emits the manifest.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const own = bundle['manifest.webmanifest'];
+        if (own?.type !== 'asset') this.error('VitePWA emitted no manifest.webmanifest');
+        const manifest = JSON.parse(String(own.source)) as Record<string, unknown>;
+        this.emitFile({
+          type: 'asset',
+          fileName: WALL_MANIFEST,
+          source: JSON.stringify({ ...manifest, display: 'fullscreen' }),
+        });
+      },
+    },
+  };
+}
+
 export default defineConfig({
   define: { 'import.meta.env.VITE_PRAYER_MEDIA_CACHE': JSON.stringify(PRAYER_MEDIA_CACHE) },
   // Git worktrees symlink node_modules from the main checkout; let the dev
@@ -29,6 +56,7 @@ export default defineConfig({
   server: { fs: { allow: [searchForWorkspaceRoot(process.cwd()), realpathSync('node_modules')] } },
   plugins: [
     preact(),
+    wallManifest(),
     // The tab title comes from the one brand definition.
     { name: 'app-title', transformIndexHtml: (html: string) => html.replace('%APP_TITLE%', APP_TITLE) },
     VitePWA({
@@ -39,9 +67,9 @@ export default defineConfig({
         name: APP_TITLE,
         short_name: NAME_AR,
         description: 'Family wall calendar, tasks, rewards, lists and meals',
-        // The installed wall covers the whole screen, Android's status and navigation bars included.
-        // The manifest is one for every device, so an installed phone opens full screen too.
-        display: 'fullscreen',
+        // An installed phone keeps Android's status and navigation bars; the wall links its own copy,
+        // full screen (wallManifest above, app/manifest.ts).
+        display: 'standalone',
         background_color: '#dce8f3',
         theme_color: '#dce8f3',
         start_url: '/',
