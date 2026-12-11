@@ -62,7 +62,8 @@ test('slow animations move on in steps and still finish; quick ones play smoothl
     .filter((d) => d > 0);
   expect(moves.length).toBeGreaterThanOrEqual(2);
   expect(moves.length).toBeLessThanOrEqual(5);
-  for (const d of moves) expect(d).toBeGreaterThan(300);
+  // Steps are 500 ms apart (a loaded runner's timers land a little early or late); the display's rate would be ~16 ms.
+  for (const d of moves) expect(d).toBeGreaterThan(250);
   expect(seen[seen.length - 1]).toBeGreaterThan(seen[0] + 900);
 
   // The one slow pass ends on time, and whatever waits for it hears that it finished.

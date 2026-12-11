@@ -22,9 +22,11 @@ import { athanBlocked, face, prayerLayer } from './face';
 import { MosqueIcon } from '../ui/MosqueIcon';
 import { PhoneApp } from '../phone/PhoneApp';
 import { createPortal } from 'preact/compat';
+import { memo } from 'preact/compat';
 import { useMemo } from 'preact/hooks';
 import type { TabId } from '../data/types';
 import { TabActive } from './tabActive';
+import type { TabDef } from './tab';
 
 export function App() {
   if (isPhone) return <PhoneApp />;
@@ -119,11 +121,7 @@ function Shell() {
           {tabs
             .filter((t) => t.id === tab.id || visited.has(t.id))
             .map((t) => (
-              <div key={t.id} class="tab-pane" hidden={t.id !== tab.id}>
-                <TabActive.Provider value={t.id === tab.id}>
-                  <t.Body />
-                </TabActive.Provider>
-              </div>
+              <TabPane key={t.id} tab={t} active={t.id === tab.id} />
             ))}
         </div>
         {tab.onAdd && (
@@ -225,3 +223,18 @@ function SyncStatus({ now: at }: { now: number }) {
     </button>
   );
 }
+
+/**
+ * One tab's body, kept in the page while another shows. A switch renders
+ * only the two panes it toggles, and not their bodies (the same element
+ * each time): what follows the tab being shown reads `useTabActive()` in a
+ * small component of its own.
+ */
+const TabPane = memo(function TabPane({ tab, active }: { tab: TabDef; active: boolean }) {
+  const body = useMemo(() => <tab.Body />, [tab]);
+  return (
+    <div class="tab-pane" hidden={!active}>
+      <TabActive.Provider value={active}>{body}</TabActive.Provider>
+    </div>
+  );
+});

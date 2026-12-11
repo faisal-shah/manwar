@@ -30,6 +30,12 @@ the default project in `.firebaserc`.
   via Workload Identity Federation (pool `github`, provider `github`,
   restricted to this repository) as the `github-deployer` service account.
   Repo admin (variables, alerts) needs a `gh` login with admin on the repo.
+- A new `onRequest` function (public: `calendarPush`, which Google
+  calls) needs `cloudfunctions.functions.setIamPolicy` to be created,
+  which the deploy identity does not have: create it once as an Owner
+  (`npx firebase-tools@15 deploy --only functions:<name> --project <project> --account <owner>`);
+  the workflow updates it from then on. Callables deploy from the
+  workflow.
 - Functions run as the `manwar-functions` service account. Give its full
   email: firebase-tools does not expand the `name@` short form when it
   grants the account access to secrets.
