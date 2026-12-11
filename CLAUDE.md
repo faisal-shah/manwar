@@ -871,6 +871,20 @@ flowchart LR
   in the prayer code (`on`, `current` and `big` are kept: Manwar's rules
   for them sit under its own containers). Keep both when adding prayer
   styles. Manwar components (the place picker) are not drawn inside it.
+- **Large text** (`settings.largeText`): `ui/themes/LargeThemes.tsx` and
+  `styles/large.css` come from the standalone Adhan Clock
+  (`src/ui/themes/LargeThemes.tsx`, `src/styles/large.css`); keep them in
+  step. Its `large.css` becomes this one by the rules above (every
+  selector under `.prayer-face`, `.small` as `.pf-small`) and its
+  `html[data-text='large']` portrait canvas as
+  `:root[data-face='prayer'][data-prayer-text='large']`: `html[data-text]`
+  is the family face's text size, and the prayer face sets
+  `data-prayer-text` on the page while it is mounted (`useTextSize`,
+  `ui/Face.tsx`). Two rules are Manwar's own: the portrait rem uses
+  `--app-h` like the landscape one, and the smaller discs in large text
+  move the family calendar button with the gear. `dayMarks()`
+  (`core/schedule.ts`) gives the six times with sunrise. An e2e test
+  checks the face's controls cover no text in every large layout.
 - **Phone** (`phone/prayer/`): More > Prayer times sets the household's
   place (`PlacePicker`, through `asParent`: no PIN on a paired phone) and
   edits the calculation (method, Asr madhab, high-latitude rule,

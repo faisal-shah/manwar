@@ -20,6 +20,7 @@ import '../styles/kids.css';
 import '../styles/gallery.css';
 import '../styles/night.css';
 import '../styles/takeover.css';
+import '../styles/large.css';
 import '../styles/settings.css';
 
 import { useLayoutEffect } from 'preact/hooks';
@@ -87,9 +88,18 @@ function useCoverFamily(): void {
   }, []);
 }
 
+/** Large text gives portrait screens a 1000x1600 canvas: the rem the prayer face sets on the page (styles/large.css). */
+function useTextSize(large: boolean): void {
+  useLayoutEffect(() => {
+    document.documentElement.dataset.prayerText = large ? 'large' : 'normal';
+    return () => delete document.documentElement.dataset.prayerText;
+  }, [large]);
+}
+
 function PrayerFace() {
   useCoverFamily();
   const s = settings.value;
+  useTextSize(s.largeText);
   return (
     <div class="prayer-face" data-motion={s.motion}>
       {place.value ? <Clock /> : <Setup />}
@@ -146,7 +156,7 @@ function Clock() {
     previewTheme: previewing.value ? previewTheme.value : null,
   });
   return (
-    <div class={`stage theme-${theme}`}>
+    <div class={`stage theme-${theme} ${settings.value.largeText ? 'lg' : ''}`}>
       <Crossfade k={theme} ms={1600}>
         <Theme theme={theme} st={st} />
       </Crossfade>

@@ -1,0 +1,1086 @@
+/*
+ * Large text: every theme with the day's times set big. Type goes straight
+ * onto the theme's own surfaces (scrims, frosted glass, fading hairlines),
+ * never into new solid boxes. Portrait screens get a 1000x1600 canvas.
+ */
+
+@media (orientation: portrait) {
+  :root[data-face='prayer'][data-prayer-text='large'] {
+    font-size: min(1vw, calc(var(--app-h) * 0.00625));
+  }
+}
+
+.prayer-face .lgx .lg-k {
+  font: 600 3.2rem/1.15 var(--sans);
+  letter-spacing: 0.16em;
+}
+
+.prayer-face .lgx .t small {
+  font-size: 0.4em;
+}
+
+.prayer-face .lg-wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 1rem;
+  font: 500 4.6rem var(--sans);
+}
+
+.prayer-face .lg-wx svg {
+  width: 1.3em;
+  height: 1.3em;
+}
+
+/* A pill while it fits on a line, a rounded block when it wraps. */
+.prayer-face .lgx .makruh {
+  display: block;
+  margin-top: 1.6rem;
+  max-width: 100%;
+  box-sizing: border-box;
+  border-radius: 3rem;
+  font-size: 2.8rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.prayer-face .lgx .makruh-dot {
+  display: inline-block;
+  margin-right: 1rem;
+  vertical-align: 0.2em;
+}
+
+.prayer-face .lgx .makruh .t small {
+  font-size: 0.75em;
+}
+
+/* Smaller discs in the margin, clear of the timetable names along the left edge. */
+.prayer-face .stage.lg .gear,
+.prayer-face .stage.lg .face-switch {
+  left: 0.6rem;
+  width: 4.4rem;
+  height: 4.4rem;
+  padding: 1.1rem;
+}
+
+.prayer-face .stage.lg .face-switch {
+  top: calc(50% + 5.4rem);
+}
+
+/* --- Timetable (Classic, Calligraphy) --- */
+
+.prayer-face .lg-table {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+}
+
+.prayer-face .lg-row {
+  position: relative;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 0 3.6rem;
+  border-radius: 2.4rem;
+}
+
+/* A hairline under each row that fades out at both ends. */
+.prayer-face .lg-row::after {
+  content: '';
+  position: absolute;
+  left: 2rem;
+  right: 2rem;
+  bottom: 0;
+  height: 0.2rem;
+  background: linear-gradient(90deg, transparent, var(--hair), transparent);
+}
+
+.prayer-face .lg-row:last-child::after,
+.prayer-face .lg-row.cur::after,
+.prayer-face .lg-row:has(+ .cur)::after {
+  display: none;
+}
+
+.prayer-face .lg-name {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.prayer-face .lg-name em {
+  font: 600 3.2rem/1.15 var(--sans);
+  font-style: normal;
+  letter-spacing: 0.04em;
+}
+
+.prayer-face .lg-name em .t small {
+  font-size: 0.7em;
+}
+
+.prayer-face .lg-row > .t {
+  font: 400 12.4rem/1 var(--serif-display);
+  white-space: nowrap;
+}
+
+/* --- Five across (Gallery) --- */
+
+.prayer-face .lg-five {
+  position: absolute;
+  display: flex;
+}
+
+.prayer-face .lg-five > div {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  white-space: nowrap;
+}
+
+.prayer-face .lg-five > div + div::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 15%;
+  bottom: 15%;
+  width: 0.2rem;
+  background: linear-gradient(180deg, transparent, var(--hair), transparent);
+}
+
+/* ================= CLASSIC ================= */
+
+.prayer-face .cl.lgx {
+  --hair: rgba(160, 124, 60, 0.45);
+}
+
+.prayer-face .cl-glow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60rem 60rem at 26% 50%, rgba(255, 255, 255, 0.9), transparent 72%);
+}
+
+.prayer-face .cl-table {
+  left: 2rem;
+  top: 2rem;
+  bottom: 9.5rem;
+  width: 94rem;
+  color: #2b2620;
+}
+
+.prayer-face .cl-table .lg-name > span {
+  font: 600 6.6rem/1.1 var(--sans);
+  letter-spacing: 0.1em;
+  color: #6d6457;
+}
+
+.prayer-face .cl-table .cur {
+  background: linear-gradient(90deg, rgba(53, 185, 173, 0.24), rgba(26, 143, 134, 0.05));
+  box-shadow: inset 0.8rem 0 0 #1a8f86;
+}
+
+.prayer-face .cl-table .cur,
+.prayer-face .cl-table .cur .lg-name > span {
+  color: #0f746d;
+}
+
+.prayer-face .cl-table .nxt .lg-name > span {
+  color: #2b2620;
+}
+
+.prayer-face .cl-table em {
+  color: #8a7c66;
+}
+
+.prayer-face .cl-table .lg-in {
+  color: #c11d24;
+}
+
+.prayer-face .cl-side {
+  position: absolute;
+  right: 2rem;
+  top: 2rem;
+  bottom: 9.5rem;
+  width: 60rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.prayer-face .cl.lgx .cl-clock {
+  margin: 0;
+  font-size: 18rem;
+  line-height: 0.9;
+  white-space: nowrap;
+}
+
+.prayer-face .cl.lgx .cl-date {
+  margin-top: 1.4rem;
+  font-size: 2.8rem;
+}
+
+.prayer-face .cl-wx {
+  margin-top: 1.4rem;
+  color: #3b352c;
+}
+
+.prayer-face .cl-wx svg {
+  color: #e09a2c;
+}
+
+.prayer-face .cl-side .makruh {
+  background: rgba(150, 40, 25, 0.1);
+  color: #8a2a1a;
+  backdrop-filter: none;
+}
+
+.prayer-face .lg-medal.cl-medal {
+  flex: none;
+  margin: auto 0 0;
+  width: 52rem;
+  height: 52rem;
+}
+
+.prayer-face .lg-medal .cl-medal-face {
+  inset: 3rem;
+}
+
+.prayer-face .lg-medal .cl-medal-sub {
+  font: 600 3rem var(--sans);
+  letter-spacing: 0.24em;
+}
+
+.prayer-face .lg-medal .cl-medal-name {
+  font: 600 6.2rem/1.1 var(--sans);
+  letter-spacing: 0.08em;
+}
+
+.prayer-face .lg-medal .cl-medal-num {
+  margin: 0;
+  font-size: 11.4rem;
+  white-space: nowrap;
+}
+
+/* Room for the makruh notice: a smaller medallion. */
+@media (orientation: landscape) {
+  .prayer-face .cl.mk .lg-medal.cl-medal {
+    width: 44rem;
+    height: 44rem;
+  }
+
+  .prayer-face .cl.mk .lg-medal .cl-medal-name {
+    font-size: 5.2rem;
+  }
+
+  .prayer-face .cl.mk .lg-medal .cl-medal-num {
+    font-size: 9.6rem;
+  }
+
+  .prayer-face .cl.mk .lg-medal .cl-medal-in {
+    font-size: 3.6rem;
+  }
+}
+
+.prayer-face .cl-medal-in {
+  margin-top: 0.4rem;
+  font: 500 4.2rem var(--sans);
+  color: #ffd98a;
+}
+
+/* ================= CALLIGRAPHY ================= */
+
+.prayer-face .ct.lgx {
+  --hair: rgba(227, 181, 94, 0.6);
+  --accent: var(--gold);
+  --shade: 4, 10, 24;
+}
+
+.prayer-face .ct.lgx.tone-dark {
+  --hair: rgba(139, 90, 43, 0.5);
+  --accent: #8b5a2b;
+  --shade: 255, 251, 244;
+}
+
+/*
+ * A museum object's box is the left half, under the timetable: show only its
+ * blurred backdrop there rather than a pale panel behind the times.
+ */
+.prayer-face .ct.lgx .ph-object {
+  display: none;
+}
+
+.prayer-face .ct-lgscrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(var(--shade), 0.82) 0%, rgba(var(--shade), 0.62) 45%, transparent 64%);
+}
+
+.prayer-face .ct.lgx .ct-right {
+  right: 1rem;
+  top: 2rem;
+  width: 68rem;
+}
+
+.prayer-face .ct.lgx .ct-clock {
+  font-size: 20rem;
+  white-space: nowrap;
+}
+
+.prayer-face .ct.lgx .ct-date {
+  font-size: 3rem;
+}
+
+.prayer-face .ct.lgx .ct-word {
+  --art-max-w: 60rem;
+  font-size: 17rem;
+  height: 30rem;
+  margin-top: 1rem;
+}
+
+.prayer-face .ct.lgx .ct-headline {
+  margin-top: -1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 1.4rem;
+}
+
+.prayer-face .ct.lgx .ct-headline .big {
+  font-size: 8.8rem;
+}
+
+.prayer-face .ct.lgx .ct-headline .pf-small {
+  font-size: 4.4rem;
+}
+
+.prayer-face .ct-wx {
+  margin-top: 2.4rem;
+  text-shadow: 0 0.1rem 1rem rgba(var(--shade), 0.5);
+}
+
+.prayer-face .ct-wx svg {
+  color: var(--accent);
+}
+
+.prayer-face .ct-table {
+  left: 2rem;
+  top: 2rem;
+  bottom: 2rem;
+  width: 89rem;
+  text-shadow: 0 0.2rem 1.4rem rgba(var(--shade), 0.5);
+}
+
+.prayer-face .ct-table .lg-name > span {
+  font: 400 7rem/1.1 var(--serif-caps);
+  letter-spacing: 0.08em;
+}
+
+.prayer-face .ct-table em {
+  color: var(--accent);
+}
+
+.prayer-face .ct-table .cur {
+  background: linear-gradient(90deg, rgba(227, 181, 94, 0.42), rgba(227, 181, 94, 0.08) 70%, transparent);
+  box-shadow: inset 0.6rem 0 0 var(--gold);
+}
+
+.prayer-face .tone-dark .ct-table .cur {
+  background: linear-gradient(90deg, rgba(185, 134, 79, 0.36), rgba(185, 134, 79, 0.06) 70%, transparent);
+  box-shadow: inset 0.6rem 0 0 var(--bronze-2);
+}
+
+.prayer-face .ct-table .cur .lg-name > span,
+.prayer-face .ct-table .cur > .t {
+  color: var(--gold-soft);
+}
+
+.prayer-face .tone-dark .ct-table .cur .lg-name > span,
+.prayer-face .tone-dark .ct-table .cur > .t {
+  color: #5a3714;
+}
+
+/* ================= KIDS ================= */
+
+.prayer-face .kd.lgx .kd-clock {
+  top: 1.5rem;
+  align-items: flex-start;
+  gap: 1.4rem;
+}
+
+.prayer-face .kd.lgx .kd-hm {
+  font-size: 22rem;
+}
+
+.prayer-face .kd.lgx .kd-ampm {
+  margin-top: 3rem;
+  font-size: 6.4rem;
+}
+
+.prayer-face .kd-cloud.lg-sun {
+  left: 1rem;
+  top: 1rem;
+  width: 44rem;
+  height: 23rem;
+}
+
+.prayer-face .kd.lgx .kd-cl-row {
+  font: 600 5.6rem/1.1 var(--sans);
+  gap: 1.6rem;
+}
+
+.prayer-face .kd.lgx .kd-cl-row span:first-child {
+  width: 12rem;
+  text-align: right;
+  font: 500 3.2rem var(--sans);
+  color: #4a6b78;
+}
+
+.prayer-face .kd.lgx .kd-cl-row span:last-child {
+  font: inherit;
+  color: #111;
+}
+
+/* In front of the sun, clear of the clock. */
+.prayer-face .kd-cloud.lg-wxc {
+  right: 12rem;
+  top: 12rem;
+  width: 24rem;
+  height: 13rem;
+  animation-delay: -4s;
+}
+
+.prayer-face .kd.lgx .kd-weather svg {
+  width: 5rem;
+  height: 5rem;
+}
+
+.prayer-face .kd.lgx .kd-weather b {
+  font-size: 4rem;
+}
+
+/* Taller screens than the canvas spread the clouds and cards down the extra height. */
+.prayer-face .kd.lgx {
+  --extra: max(0rem, 100% - 100rem);
+}
+
+.prayer-face .kd-cloud.lg-now,
+.prayer-face .kd-cloud.lg-next {
+  top: calc(25.5rem + var(--extra) / 4);
+  height: 34rem;
+}
+
+.prayer-face .kd-cloud.lg-now {
+  left: 4rem;
+  width: 70rem;
+  animation-duration: 17s;
+}
+
+.prayer-face .kd-cloud.lg-next {
+  right: 4rem;
+  width: 78rem;
+  animation-duration: 15s;
+  animation-delay: -7s;
+}
+
+.prayer-face .lg-now path {
+  fill: #fff6c9;
+  stroke: #f4c430;
+}
+
+.prayer-face .kd-big {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-top: 2rem;
+  white-space: nowrap;
+}
+
+.prayer-face .kd-big > span {
+  font: 600 4.2rem var(--sans);
+  color: #4a6b78;
+}
+
+.prayer-face .kd-big b {
+  font: 700 9.2rem/1.1 var(--sans);
+  color: #1a2340;
+}
+
+.prayer-face .lg-next .kd-big b {
+  font-size: 7.6rem;
+  color: #0b3d52;
+}
+
+.prayer-face .kd.lgx .kd-cards {
+  left: 3rem;
+  right: 3rem;
+  top: calc(62rem + var(--extra) / 2);
+  gap: 2.4rem;
+}
+
+.prayer-face .kd.lgx .kd-card {
+  flex: 1;
+  width: auto;
+  padding: 1.8rem 0 2rem;
+}
+
+.prayer-face .kd.lgx .kd-card-name {
+  font-size: 3.8rem;
+}
+
+.prayer-face .kd.lgx .kd-card-time {
+  margin-top: 0.4rem;
+  font-size: 8.8rem;
+  white-space: nowrap;
+}
+
+.prayer-face .kd.lgx .kd-card-label {
+  font: 600 2.4rem var(--sans);
+  white-space: nowrap;
+}
+
+.prayer-face .kd.lgx .kd-card-label small {
+  font-size: 0.7em;
+}
+
+.prayer-face .kd.lgx .kd-card:not(.current) .kd-card-time {
+  color: #fff;
+}
+
+/* ================= GALLERY ================= */
+
+.prayer-face .gl.lgx {
+  --hair: rgba(255, 255, 255, 0.28);
+}
+
+.prayer-face .gl.lgx .gl-scrim {
+  background:
+    radial-gradient(100rem 85rem at 100% 0%, rgba(3, 6, 14, 0.82) 0%, rgba(3, 6, 14, 0.55) 45%, transparent 78%),
+    linear-gradient(0deg, rgba(3, 6, 14, 0.88) 0%, rgba(3, 6, 14, 0.45) 26%, transparent 44%);
+}
+
+.prayer-face .lg-gtop {
+  position: absolute;
+  right: 4rem;
+  top: 3rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  text-align: right;
+  color: #fff;
+  text-shadow: 0 0.2rem 1.6rem rgba(0, 0, 0, 0.55);
+}
+
+.prayer-face .gl.lgx .gl-clock {
+  font-size: 21rem;
+  white-space: nowrap;
+}
+
+.prayer-face .lg-gdate {
+  margin-top: 1.4rem;
+  display: flex;
+  align-items: center;
+  gap: 2.4rem;
+  font: 500 3.2rem var(--sans);
+  letter-spacing: 0.06em;
+}
+
+.prayer-face .gl-wx {
+  font-size: 4rem;
+}
+
+.prayer-face .gl-wx svg {
+  color: var(--gold);
+}
+
+.prayer-face .lg-gnext {
+  margin-top: 1.4rem;
+  display: flex;
+  align-items: baseline;
+  gap: 1.8rem;
+  font: 400 8rem var(--serif-caps);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+.prayer-face .lg-gnext .lg-k {
+  font-size: 2.8rem;
+  color: var(--gold);
+}
+
+.prayer-face .lg-gnext .t {
+  font: 400 10.4rem/1 var(--serif-display);
+  color: var(--gold-soft);
+}
+
+.prayer-face .lg-gin {
+  font: 500 4.4rem var(--sans);
+  color: var(--gold-soft);
+}
+
+/*
+ * Museum objects and calligraphy pieces sit left of the clock, above the
+ * times (the object box from photo-layout.json is set inline).
+ */
+.prayer-face .gl.lgx .ph-object {
+  left: 4rem !important;
+  top: 4rem !important;
+  width: calc(100% - 92rem) !important;
+  height: calc(100% - 36rem) !important;
+}
+
+.prayer-face .gl.lgx .gl-art-piece {
+  left: 4rem;
+  top: 5rem;
+  width: 86rem;
+  height: 66rem;
+  transform: none;
+  align-items: center;
+  font-size: 40rem;
+  --art-max-w: 80rem;
+}
+
+.prayer-face .lg-gcap {
+  position: absolute;
+  left: 5rem;
+  bottom: 25rem;
+  max-width: 80rem;
+  padding-left: 1.8rem;
+  border-left: 0.3rem solid var(--gold);
+  font: 400 3.2rem var(--serif-caps);
+  color: #fff;
+  text-shadow: 0 0.2rem 1.2rem rgba(0, 0, 0, 0.6);
+  opacity: 0.9;
+}
+
+.prayer-face .gl-five {
+  left: 2rem;
+  right: 2rem;
+  bottom: 2rem;
+  height: 20rem;
+  border-radius: 3rem;
+  background: linear-gradient(180deg, rgba(10, 14, 26, 0.25), rgba(10, 14, 26, 0.6));
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 0 0 0.15rem rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font: 400 9.6rem/1.05 var(--serif-display);
+}
+
+.prayer-face .gl-five .lg-k {
+  opacity: 0.85;
+}
+
+.prayer-face .gl-five .cur {
+  color: var(--gold-soft);
+}
+
+.prayer-face .gl-five .cur .lg-k {
+  color: var(--gold);
+  opacity: 1;
+}
+
+.prayer-face .gl-five .cur::after {
+  content: '';
+  position: absolute;
+  left: 20%;
+  right: 20%;
+  bottom: 1.6rem;
+  height: 0.3rem;
+  background: var(--gold);
+}
+
+.prayer-face .gl-five .nxt .lg-k {
+  color: var(--gold-soft);
+  opacity: 1;
+}
+
+/* ================= NIGHT ================= */
+
+.prayer-face .nt-lg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  transition: transform 60s linear;
+}
+
+.prayer-face .nt.lgx .nt-clock {
+  font-size: 28rem;
+  white-space: nowrap;
+}
+
+.prayer-face .nt.lgx .nt-date {
+  font-size: 3.4rem;
+}
+
+.prayer-face .nt-lgrow {
+  margin-top: 5rem;
+  display: flex;
+  gap: 14rem;
+  opacity: 0.85;
+}
+
+.prayer-face .nt-lgrow > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font: 400 13rem/1.05 var(--serif-display);
+  white-space: nowrap;
+}
+
+.prayer-face .nt-lgrow .lg-k {
+  font-size: 3.6rem;
+  color: #a8987a;
+}
+
+.prayer-face .nt-lgrow .lg-sub {
+  font: 500 4.2rem var(--sans);
+  color: #a8987a;
+}
+
+/* ================= ATHAN SCREENS ================= */
+
+.prayer-face .stage.lg .tk-top .clock {
+  font-size: 9rem;
+}
+
+.prayer-face .stage.lg .tk-top-date {
+  font-size: 2.6rem;
+}
+
+.prayer-face .stage.lg .tk-headline {
+  margin-top: 1.5rem;
+}
+
+.prayer-face .stage.lg .tk-headline .big {
+  font-size: 11rem;
+}
+
+.prayer-face .stage.lg .tk-headline .pf-small {
+  font-size: 6rem;
+}
+
+.prayer-face .stage.lg .tk-tags {
+  display: none;
+}
+
+.prayer-face .stage.lg .tk-ring-label {
+  font-size: 7.4rem;
+}
+
+.prayer-face .stage.lg .tk-ring-sub {
+  font-size: 2.8rem;
+}
+
+.prayer-face .stage.lg .tk-count-foot {
+  font-size: 4rem;
+}
+
+/* ================= PORTRAIT ================= */
+
+@media (orientation: portrait) {
+  /* Classic: clock and medallion above, the timetable below. */
+  .prayer-face .cl-side {
+    left: 3rem;
+    width: auto;
+    bottom: auto;
+    height: 46rem;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    grid-auto-rows: min-content;
+    align-content: center;
+    justify-items: center;
+  }
+
+  .prayer-face .cl-side > :not(.lg-medal) {
+    grid-column: 1;
+  }
+
+  .prayer-face .cl.lgx .cl-clock {
+    font-size: 15rem;
+  }
+
+  .prayer-face .cl.lgx .cl-date {
+    font-size: 2.6rem;
+    line-height: 1.4;
+  }
+
+  .prayer-face .cl.lgx .cl-date span {
+    display: block;
+  }
+
+  .prayer-face .cl.lgx .cl-date .sep {
+    display: none;
+  }
+
+  .prayer-face .lg-medal.cl-medal {
+    grid-column: 2;
+    grid-row: 1 / span 4;
+    align-self: center;
+    margin: 0;
+    width: 42rem;
+    height: 42rem;
+  }
+
+  .prayer-face .lg-medal .cl-medal-name {
+    font-size: 4.6rem;
+  }
+
+  .prayer-face .lg-medal .cl-medal-num {
+    font-size: 8.6rem;
+  }
+
+  .prayer-face .lg-medal .cl-medal-in {
+    font-size: 3rem;
+  }
+
+  .prayer-face .cl-glow {
+    background: radial-gradient(70rem 80rem at 50% 64%, rgba(255, 255, 255, 0.9), transparent 72%);
+  }
+
+  .prayer-face .cl-table {
+    top: 50rem;
+    right: 2rem;
+    width: auto;
+  }
+
+  .prayer-face .lg-row > .t {
+    font-size: 13.4rem;
+  }
+
+  .prayer-face .lg-name em {
+    font-size: 3.8rem;
+  }
+
+  /* Calligraphy: clock, word and headline above, the timetable on a rising scrim. */
+  .prayer-face .ct.lgx .ct-right {
+    left: 3rem;
+    right: 3rem;
+    top: 2rem;
+    width: auto;
+  }
+
+  .prayer-face .ct.lgx .ct-clock {
+    font-size: 17rem;
+  }
+
+  .prayer-face .ct.lgx .ct-word {
+    font-size: 15rem;
+    height: 22rem;
+    margin-top: 0.5rem;
+  }
+
+  .prayer-face .ct.lgx .ct-headline .big {
+    font-size: 7rem;
+  }
+
+  .prayer-face .ct.lgx .ct-headline .pf-small {
+    font-size: 3.8rem;
+  }
+
+  .prayer-face .ct-wx {
+    margin-top: 1.4rem;
+  }
+
+  .prayer-face .ct-lgscrim {
+    background:
+      linear-gradient(180deg, rgba(var(--shade), 0.8) 0%, rgba(var(--shade), 0.62) 30%, transparent 48%),
+      linear-gradient(0deg, rgba(var(--shade), 0.84) 0%, rgba(var(--shade), 0.64) 50%, transparent 68%);
+  }
+
+  .prayer-face .ct-table {
+    top: 66rem;
+    right: 2rem;
+    width: auto;
+  }
+
+  .prayer-face .ct.mk .ct-table {
+    top: 74rem;
+  }
+
+  /* Kids: clouds stacked under the clock, the cards in two rows. */
+  .prayer-face .kd.lgx {
+    --extra: max(0rem, 100% - 160rem);
+  }
+
+  .prayer-face .kd.lgx .kd-clock {
+    justify-content: flex-start;
+    padding-left: 5rem;
+  }
+
+  .prayer-face .kd.lgx .kd-hm {
+    font-size: 18rem;
+  }
+
+  .prayer-face .kd-cloud.lg-sun {
+    left: 3rem;
+    top: calc(20.5rem + var(--extra) / 6);
+  }
+
+  .prayer-face .kd-cloud.lg-wxc {
+    right: 6rem;
+    top: calc(25rem + var(--extra) / 6);
+  }
+
+  .prayer-face .kd-cloud.lg-now,
+  .prayer-face .kd-cloud.lg-next {
+    left: 8rem;
+    right: auto;
+    width: 84rem;
+    height: 27rem;
+  }
+
+  .prayer-face .kd-cloud.lg-now {
+    top: calc(43rem + var(--extra) / 3);
+  }
+
+  .prayer-face .kd-cloud.lg-next {
+    top: calc(71rem + var(--extra) / 2);
+  }
+
+  .prayer-face .kd.lgx .kd-cards {
+    left: 4rem;
+    right: 4rem;
+    top: calc(99.5rem + var(--extra) * 2 / 3);
+    flex-wrap: wrap;
+    row-gap: 2.4rem;
+  }
+
+  .prayer-face .lg-next .kd-big b {
+    font-size: 7.2rem;
+  }
+
+  .prayer-face .kd.lgx .kd-card {
+    flex: 0 0 28rem;
+    padding: 1.2rem 0 1.4rem;
+  }
+
+  .prayer-face .kd.lgx .kd-card-name {
+    font-size: 3.4rem;
+  }
+
+  .prayer-face .kd.lgx .kd-card-time {
+    font-size: 7rem;
+  }
+
+  .prayer-face .kd.lgx .kd-card-label {
+    font-size: 2.2rem;
+  }
+
+  /* A lower strip of grass, so the cards clear the mosque and flowers. */
+  .prayer-face .kd.lgx .kd-ground {
+    height: 12rem;
+  }
+
+  .prayer-face .kd.lgx .kd-flower {
+    bottom: 5rem;
+  }
+
+  .prayer-face .kd.lgx .kd-mosque {
+    bottom: 3.5rem;
+    width: 12rem;
+    height: 11rem;
+  }
+
+  /* Gallery: the five times as a list on the glass. */
+  .prayer-face .lg-gtop {
+    left: 3rem;
+    right: 3rem;
+  }
+
+  .prayer-face .gl.lgx .gl-scrim {
+    background:
+      linear-gradient(180deg, rgba(3, 6, 14, 0.8) 0%, rgba(3, 6, 14, 0.4) 26%, transparent 40%),
+      linear-gradient(0deg, rgba(3, 6, 14, 0.85) 0%, rgba(3, 6, 14, 0.4) 36%, transparent 52%);
+  }
+
+  .prayer-face .gl-five {
+    height: 68rem;
+    font-size: 11rem;
+    flex-direction: column;
+    padding: 1rem 0;
+  }
+
+  .prayer-face .gl-five > div {
+    flex-direction: row;
+    justify-content: space-between;
+    padding: 0 4rem;
+  }
+
+  .prayer-face .gl-five > div + div::before {
+    left: 3rem;
+    right: 3rem;
+    top: 0;
+    bottom: auto;
+    width: auto;
+    height: 0.2rem;
+    background: linear-gradient(90deg, transparent, var(--hair), transparent);
+  }
+
+  .prayer-face .gl-five .lg-k {
+    font-size: 4rem;
+  }
+
+  .prayer-face .gl-five .cur::after {
+    left: 0;
+    right: auto;
+    top: 25%;
+    bottom: 25%;
+    width: 0.4rem;
+    height: auto;
+  }
+
+  .prayer-face .lg-gcap {
+    bottom: 73rem;
+  }
+
+  .prayer-face .gl.lgx .ph-object {
+    left: 5rem !important;
+    top: 44rem !important;
+    width: calc(100% - 10rem) !important;
+    height: calc(100% - 124rem) !important;
+  }
+
+  .prayer-face .gl.lgx .gl-art-piece {
+    left: 5rem;
+    right: 5rem;
+    top: 46rem;
+    bottom: 80rem;
+    width: auto;
+    height: auto;
+    font-size: 34rem;
+    --art-max-w: 90rem;
+  }
+
+  .prayer-face .gl.lgx.mk .ph-object {
+    top: 52rem !important;
+    height: calc(100% - 132rem) !important;
+  }
+
+  .prayer-face .gl.lgx.mk .gl-art-piece {
+    top: 54rem;
+  }
+
+  .prayer-face .stage.lg .tk-dua-card {
+    box-sizing: border-box;
+    max-width: 94vw;
+    padding: 4rem 4.4rem;
+  }
+
+  /* Night: the two times stacked. */
+  .prayer-face .nt.lgx .nt-clock {
+    font-size: 22rem;
+  }
+
+  .prayer-face .nt-lgrow {
+    flex-direction: column;
+    gap: 5rem;
+  }
+}

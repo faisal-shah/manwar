@@ -2,6 +2,20 @@
 Changelog
 =========
 
+0.5.0 (2026-12-11)
+==================
+
+Added
+-----
+
+- Large text for the prayer clock (its Settings > Display): every theme
+  with the prayer times big enough to read from across the room, in
+  landscape or portrait. Classic and Calligraphy show a timetable of the
+  day with sunrise, Kids and Gallery the current and next prayer with the
+  five times, Night a larger clock. Sunrise is the next time during Fajr;
+  iqamah times, the daily verse and the taglines are left out. The same
+  layouts as the standalone Adhan Clock's.
+
 0.4.1 (2026-12-11)
 ==================
 

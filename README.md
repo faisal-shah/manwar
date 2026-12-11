@@ -62,6 +62,15 @@ note or reminder waits. The prayer clock's gear opens its own settings
 household's, so a parent's phone can change them too. The prayer clock shows
 the time in the household's time format and the weather in its unit.
 
+Its Settings → Display → *Large text* sets the prayer times big enough to
+read from across the room, in every theme and either orientation: Classic
+and Calligraphy show a timetable of the day with sunrise, the current time
+highlighted and the time left to the next; Kids and Gallery the current and
+next prayer with the five times; Night a larger clock. During Fajr the next
+time shown is sunrise. The large views leave out the iqamah times, the
+verse, hadith or dua of the day and the taglines; they keep the weather,
+the makruh notice and the Jumu'ah times on Fridays.
+
 ```mermaid
 flowchart LR
   Other[Other Google accounts] -->|create events, invite| G[(Household Google calendars)]
