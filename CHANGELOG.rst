@@ -2,6 +2,17 @@
 Changelog
 =========
 
+0.4.1 (2026-12-11)
+==================
+
+Fixed
+-----
+
+- The prayer face's classic theme no longer redraws its medal every
+  frame: the arc moves with the countdown once a second. In the
+  standalone Adhan Clock, the same fix with the stepped decorations took
+  the classic theme on the family tablet from 265% CPU to 22%.
+
 0.4.0 (2026-12-11)
 ==================
 

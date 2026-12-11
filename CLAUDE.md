@@ -938,7 +938,9 @@ so `1rem` = 10 design px. Use rem for every size. Tokens are CSS variables in
   plays them, so nothing quick may run without end or restart itself every
   second: the timer pie moves once a second with no transition on `--left`
   (a transition on a registered property repaints on the main thread every
-  frame). Calm motion (prayer settings) stops the decorations outright.
+  frame), and the prayer face's classic medal arc has none, as it moves
+  with the countdown once a second. Calm motion (prayer settings) stops
+  the decorations outright.
   Measure on the tablet: `top` over adb for Cromite's processes, and
   `document.getAnimations()` over its DevTools socket.
 - **On-screen keyboard** (`core/viewport.ts`): the viewport meta asks for

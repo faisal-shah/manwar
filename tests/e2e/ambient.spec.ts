@@ -90,3 +90,22 @@ test('the night clock leaves no looping animation to the browser', async ({ page
   );
   expect(held).toBeGreaterThanOrEqual(70);
 });
+
+test('the classic medal runs no transition between seconds', async ({ page }) => {
+  await openWall(page, '2026-10-29T14:53');
+  await expect(face(page).locator('.cl-medal-arc .arc')).toBeAttached();
+  // Over three ticks, nothing on the medal is ever being animated by the browser.
+  const busy = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        let n = 0;
+        const arc = document.querySelector('.prayer-face .cl-medal-arc .arc')!;
+        const id = setInterval(() => (n += arc.getAnimations().length), 100);
+        setTimeout(() => {
+          clearInterval(id);
+          done(n);
+        }, 3000);
+      }),
+  );
+  expect(busy).toBe(0);
+});
