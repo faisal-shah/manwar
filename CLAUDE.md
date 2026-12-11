@@ -138,7 +138,9 @@ flowchart LR
   calendar that fails keeps its last events. A calendar hidden in Settings
   (on any tablet: the engine follows `hiddenCalendars`) leaves the wall at
   once, the snapshot's events of it too (`shownOnly`), and one shown again
-  is fetched. The fetched window counts as loaded once any shown calendar
+  is fetched. A poll that brings back what the wall shows sets no signal
+  (`renew`), so the views, countdowns and reminder scans after it do not
+  run again for nothing. The fetched window counts as loaded once any shown calendar
   answered in it (the next poll asks a failed one again), so page turns
   inside it do not refetch everything; a fetch no calendar answered leaves
   the loaded window as it was. `loadedRange` is that window (or the

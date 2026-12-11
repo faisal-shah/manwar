@@ -172,8 +172,10 @@ function noticeReminders(hid: string): () => void {
     const fetched = answeredAt.value;
     untracked(() => {
       if (fetched === null) return;
-      defaults = trackDefaults(defaults, cals, currentTime());
-      defaultsSeen.value = { hid, calendars: defaults };
+      const tracked = trackDefaults(defaults, cals, currentTime());
+      // Stored only when it changed: this runs every minute.
+      if (JSON.stringify(tracked) !== JSON.stringify(defaults)) defaultsSeen.value = { hid, calendars: tracked };
+      defaults = tracked;
       mark = Math.min(mark, now);
       const from = Math.max(mark - NOTICE_GRACE_MS, now - REMINDER_KEPT_MS);
       const have = new Set(data.reminders.value.map((r) => r.id));
@@ -184,7 +186,8 @@ function noticeReminders(hid: string): () => void {
         void b.commit().catch((e: unknown) => console.warn('reminders: could not write down', e));
       }
       mark = Math.max(mark, Math.min(now, fetched));
-      lookedTo.value = { hid, at: mark };
+      const was = lookedTo.peek();
+      if (was?.hid !== hid || was.at !== mark) lookedTo.value = { hid, at: mark };
     });
   });
 }

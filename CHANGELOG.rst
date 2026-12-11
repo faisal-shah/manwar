@@ -2,6 +2,17 @@
 Changelog
 =========
 
+0.3.9 (2026-12-11)
+==================
+
+Fixed
+-----
+
+- The calendar's check every three minutes no longer redraws the wall
+  when the calendars did not change.
+- The wall no longer writes its reminder bookkeeping to the tablet's
+  storage every minute when nothing changed.
+
 0.3.8 (2026-12-11)
 ==================
 

@@ -1,4 +1,4 @@
-import { batch as signalBatch, computed, effect, signal, type ReadonlySignal } from '@preact/signals';
+import { batch as signalBatch, computed, effect, signal, type ReadonlySignal, type Signal } from '@preact/signals';
 import { isPhone } from '../app/layout';
 import { demoMode } from '../config';
 import { listAdd } from '../data/settings';
@@ -236,6 +236,15 @@ function clearPause(): void {
 
 const limitIn = (reasons: unknown[]) => reasons.find((r): r is RateLimited => r instanceof RateLimited);
 
+/**
+ * Put a poll's answer in `s` only when it differs from what is there: the
+ * calendars, events and windows feed every view, countdown and reminder
+ * scan, and most polls bring back what the wall already shows.
+ */
+function renew<T>(s: Signal<T>, v: T): void {
+  if (JSON.stringify(v) !== JSON.stringify(s.peek())) s.value = v;
+}
+
 async function fetchAll(): Promise<void> {
   const household = householdId.peek();
   if (!household) return;
@@ -247,17 +256,17 @@ async function fetchAll(): Promise<void> {
   try {
     const cals = await source.listCalendars();
     if (stale()) return;
-    calendars.value = cals;
+    renew(calendars, cals);
     const asked = visibleCalendars();
     const answers = await Promise.allSettled(asked.map((c) => source.listEvents(c.id, dateAt(w.from), dateAt(w.to))));
     if (stale()) return;
     const got = takeAnswers(asked, answers);
-    if (got.answered.length || !got.shown.length) loaded.value = w;
+    if (got.answered.length || !got.shown.length) renew(loaded, w);
     if (got.answered.length) answeredAt.value = currentTime();
     const far = await fetchFarCountdowns(new Set(got.answered.map((c) => c.id)));
     if (stale()) return;
     // Hidden while they were looked up: left off too.
-    farCountdowns.value = shownOnly(far.found);
+    renew(farCountdowns, shownOnly(far.found));
     const limit = limitIn([...got.errors, ...far.errors]);
     if (limit) pauseSync(limit);
     // A fetch Google answered without a limit ends the pause, one a fetch before it started included.
@@ -295,7 +304,10 @@ function takeAnswers(asked: CalendarInfo[], answers: PromiseSettledResult<CalEve
   const failed = replies.filter((r) => r.reply.status === 'rejected').map((r) => r.cal);
   const kept = events.value.filter((e) => failed.some((c) => c.id === e.calendarId));
   const fresh = replies.flatMap((r) => (r.reply.status === 'fulfilled' ? r.reply.value : []));
-  events.value = [...kept, ...fresh].sort((a, b) => a.start.getTime() - b.start.getTime());
+  renew(
+    events,
+    [...kept, ...fresh].sort((a, b) => a.start.getTime() - b.start.getTime()),
+  );
   const at = Date.now();
   answered.forEach((c) => syncedAt.set(c.id, at));
   return {
