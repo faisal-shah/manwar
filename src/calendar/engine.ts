@@ -287,7 +287,8 @@ async function fetchAll(): Promise<void> {
     else clearPause();
     sync.value = syncState(got);
     if (loaded.peek()) saveSnapshot(household);
-    if (!limit) void pruneMeta(new Set(got.answered.map((c) => c.id)));
+    if (!limit)
+      pruneMeta(new Set(got.answered.map((c) => c.id))).catch((e: unknown) => console.warn('calendar: pruning failed', e));
   } catch (e) {
     if (stale()) return;
     if (e instanceof RateLimited) pauseSync(e);

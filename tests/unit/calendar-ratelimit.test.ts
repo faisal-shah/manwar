@@ -14,6 +14,8 @@ vi.mock('../../src/data/store', async () => {
   const { DEFAULT_SETTINGS } = await import('../../src/data/settings');
   const data = { eventMeta: signal<EventMeta[]>([]), profiles: signal<Profile[]>([]) };
   return {
+    whenConfirmed: async () => {},
+    batch: () => ({ remove() {}, commit: async () => {} }),
     data,
     settings: signal(DEFAULT_SETTINGS),
     profileById: computed(() => new Map(data.profiles.value.map((p) => [p.id, p]))),

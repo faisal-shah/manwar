@@ -51,7 +51,18 @@ vi.mock('../../src/data/store', async () => {
     if (server.has(id)) server.set(id, { ...server.get(id)!, ...partial });
     show({ ...local, ...partial });
   };
-  return { data, settings, profileById, put, upsert, patch, remove, householdId: signal<string | null>('h1') };
+  return {
+    whenConfirmed: async () => {},
+    batch: () => ({ remove() {}, commit: async () => {} }),
+    data,
+    settings,
+    profileById,
+    put,
+    upsert,
+    patch,
+    remove,
+    householdId: signal<string | null>('h1'),
+  };
 });
 
 // Asked for changes, it says to fetch whole, so every poll here is a whole fetch (calendar-changes.test.ts has the feed).

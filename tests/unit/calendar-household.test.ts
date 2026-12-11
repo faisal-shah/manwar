@@ -22,6 +22,8 @@ vi.mock('../../src/data/store', async () => {
   const { DEFAULT_SETTINGS } = await import('../../src/data/settings');
   const data = { eventMeta: signal([]), profiles: signal([]) };
   return {
+    whenConfirmed: async () => {},
+    batch: () => ({ remove() {}, commit: async () => {} }),
     data,
     settings: signal(DEFAULT_SETTINGS),
     householdId: signal<string | null>(null),
